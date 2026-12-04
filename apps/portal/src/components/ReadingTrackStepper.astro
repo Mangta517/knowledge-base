@@ -9,10 +9,10 @@ interface Props {
 
 const { tracks, byId } = Astro.props;
 
-const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr'];
+const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-type-synthesis'];
 ---
 
-<div class="kb-tracks-grid">
+<div class="kb-tracks-grid" data-track-count={tracks.length}>
   {tracks.map((track, tIdx) => {
     const resolvedSteps = track.steps
       .map((s) => {
@@ -181,6 +181,12 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr'];
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
     gap: 0.9rem;
+  }
+
+  @media (min-width: 48rem) {
+    .kb-tracks-grid[data-track-count='4'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .kb-track-card {
