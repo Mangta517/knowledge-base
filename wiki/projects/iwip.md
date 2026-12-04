@@ -5,7 +5,7 @@ type: "project"
 id: "iwip"
 tags: ["stm32","ethernet","lwip","freertos","lcd"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-04"
 draft: false
 repo: "Mangta517/Iwip"
 repo_url: "https://github.com/Mangta517/Iwip"
@@ -19,7 +19,7 @@ stars: 0
 synced_commit: "eb966f2289c240fd18d5b670aea3057d5f73e3f8"
 featured: true
 tech_stack: ["STM32 HAL","FreeRTOS","lwIP","LAN8720A","Goodix GT5xx","Keil MDK"]
-related_topics: ["task-and-bus-ownership","ethernet-link-and-ip"]
+related_topics: ["task-and-bus-ownership","ethernet-link-and-ip","peripheral-bus-and-storage-drivers","sensor-display-and-actuator-drivers"]
 related_adrs: ["ADR-0003-run-lwip-in-rtos-mode"]
 mcu: "STM32F407ZGT6"
 signal_flow: ["LAN8720A PHY", "RMII 与 ETH DMA", "输入线程与 pbuf", "tcpip_input", "TCP/IP 核心"]
@@ -59,6 +59,30 @@ highlights:
 | W25Q128 | `SPI1` `PB3`–`PB5`，`PG6` CS | BSP 提供字库路径，`0x4E6000` 为中文资源起点 |
 
 固定配置入口 [ETH 引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.h)、[PHY 识别和协商](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c)、[触摸引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.h)、[SRAM 映射](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/sdram/bsp_sdram.h)。
+
+网口上电时可沿 [[peripheral-bus-and-storage-drivers|LAN8720A 配置流程]]核对参考时钟、PHY ID、软件复位和 MAC 启动。画板沿 [[sensor-display-and-actuator-drivers|Goodix 触摸配置流程]]核对 INT 选址、产品标识、坐标读取及就绪位清除。
+
+## 逐项外设配置流程
+
+### 上电、存储总线与显示
+
+本工程的 `.ioc` 只列出了少量系统资源；运行配置还分布在 BSP 中。`main` 执行 `HAL_Init → SystemClock_Config → MX_GPIO_Init → MX_USART1_UART_Init` 后，依次初始化 LED、外部 SRAM、LCD、画板、触摸，再启动 FreeRTOS。网口由调度器里的启动任务初始化。[实际启动入口](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/main.c#L98-L129) · [任务入口](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/application/app_task.c)
+
+| 外设 | 配置步骤 | 应用首次使用或核对方法 |
+| --- | --- | --- |
+| RCC、SysTick、SWD | 主时钟用 25 MHz HSE 经 PLL 得到 168 MHz；SysTick 维护 HAL 毫秒计数，并在调度器启动后交给 FreeRTOS。使用 `PA13/PA14` 做 SWD。 | 启动阶段的 HAL 延时和调度器启动后的任务延时分别看两套 tick。`.ioc` 中的 LSE 引脚声明不足以证明 RTC 日历已启动。[时钟](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/main.c#L150-L197) · [节拍中断](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/stm32f4xx_it.c#L161-L172) · [CubeMX](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/lwip.ioc) |
+| USART1、CH340 与状态 LED | `PA9/PA10` 复用 AF7，USART1 配 115200、8N1，打印启动日志。RGB 用 `PF6/PF7/PF8`，独立蓝灯用 `PC3`，四路先置高熄灭再设为推挽。 | 看串口首条 `[SYS]`、启动任务的网络初始化日志。LED 任务设置 RGB 并翻转蓝灯，低电平有效。[USART1](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/usart.c) · [LED 初始化](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/led/bsp_led.c) · [状态任务](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/application/app_task.c#L129-L155) |
+| FSMC Bank4 外部 SRAM | 开 FSMC 与 GPIOD/E/F/G 时钟并复用地址、数据与控制线。选择 NE4、16 位异步 SRAM，地址建立 0、数据建立 8，最后 `HAL_SRAM_Init`。 | CPU 从 `0x6C000000` 起按偏移读写，驱动提供分宽度读写测试。ETH DMA 的描述符另放内部可访问 SRAM。[SRAM 时序、初始化与读写](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/sdram/bsp_sdram.c) |
+| FSMC Bank3、NT35510 和背光 | LCD 另用 NE3、16 位总线，地址建立与数据建立均为 4；A0 区分 `0x68000000` 命令和 `0x68000002` 数据。配置总线后复位、写面板参数、退出休眠、开启显示、设置扫描方向，清屏后用 `PF9` 点亮背光。 | `Palette_Init` 在屏上建立画板。若 SRAM 读写正常而屏不显示，分别查 NE3 片选、命令／数据地址和背光。[寄存器映射](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.h) · [FSMC 参数](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.c#L132-L171) · [面板启动](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.c#L1038-L1090) |
+| Goodix 触摸、EXTI | `PD7/PD3` 做软件 I2C，`PD6` 复位，`PG8` 先输出低选择地址、再切为中断输入。读取产品型号后选配置区，读取尺寸和中断触发方式。 | 触摸任务取 pending 或到时轮询；读 `0x814E` 就绪位、读点并写零清状态，随后换算到屏幕方向。[[sensor-display-and-actuator-drivers|查看与手表 CST816 的逐步对照]]。[复位与中断](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.c) · [面板识别与坐标](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.c) |
+| SPI1、W25Q128 与中文字库 | 字库选择 `GBKCODE_FLASH=1`。第一次请求外部字模时才调用 `SPI_FLASH_Init`：`PB3/PB4/PB5` 为 SCK/MISO/MOSI，`PG6` 控 CS，模式 3、二分频。按区位计算偏移，从 `0x4E6000 + offset` 读取字模。 | 若英文和图形正常而中文缺字，检查第一次字模请求的片选和 Flash 读地址。SD 卡字库属于另一编译分支。[字库选择](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/font/fonts.h) · [首次初始化和地址](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/font/fonts.c#L1420-L1446) · [SPI 配置](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/flash/bsp_spi_flash.c#L35-L96) |
+| 备用软件 I2C | `myiic.c` 的 `iic_init` 开 GPIOH 时钟，`PH4/SCL` 为推挽、`PH5/SDA` 为开漏，带上拉，初始化以 STOP 释放总线。 | 在默认入口和触摸任务中均未找到该通道的设备事务。抓画板触摸请接 PD7/PD3。[备用引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/IIC/myiic.h) · [位操作](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/IIC/myiic.c#L34-L61) |
+
+### MAC、PHY 与收发 DMA
+
+1. **配 MAC 和物理引脚。** `ethernetif_init` 调 `ethernet_init`，设置 RMII、MAC 地址、收发描述符和接收缓冲。`PA1` 收 PHY 的 50 MHz 参考时钟，`PA2/PC1` 负责 MDIO/MDC，其余 RMII 收发线见上方映射。ETH MSP 选择 AF11，设 ETH IRQ 优先级 6。[引脚与缓冲定义](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.h) · [ETH 和 NVIC 初始化](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.c)
+2. **识别并协商 LAN8720A。** 注册 MDIO 读写回调，扫描 PHY 地址并核对两组 ID，软件复位后启用自协商。链路任务根据 PHY 给出的速率与双工重配 MAC，启动中断收发，设置 netif 链路状态。[[peripheral-bus-and-storage-drivers|查看 ID、复位和链路检查步骤]]。[PHY 驱动](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c)
+3. **让首个包进入 lwIP。** RX 完成中断释放信号量，输入线程调用 `HAL_ETH_ReadData` 并把 `pbuf` 交给 `netif->input`。发送路径将 pbuf 数据交给 TX 描述符并等待回收。可分别观察链路协商、DMA 收包和地址分配这三个结果。[收发与中断回调](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Middlewares/Iwip/arch/ethernetif.c)
 
 ## 架构与执行机制
 

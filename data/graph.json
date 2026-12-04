@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T10:54:57.288908Z",
+  "generated_at": "2026-12-04T14:24:05.553682Z",
   "nodes": [
     {
       "id": "ADR-0001-stage-image-before-boot",
@@ -63,7 +63,7 @@
       "type": "project",
       "route": "/projects/bootloader/",
       "group": "core",
-      "degree": 4
+      "degree": 6
     },
     {
       "id": "embedded-architecture-evolution",
@@ -87,7 +87,7 @@
       "type": "topic",
       "route": "/topics/networking/ethernet-link-and-ip/",
       "group": "networking",
-      "degree": 6
+      "degree": 7
     },
     {
       "id": "flight",
@@ -95,7 +95,7 @@
       "type": "project",
       "route": "/projects/flight/",
       "group": "core",
-      "degree": 5
+      "degree": 7
     },
     {
       "id": "freertos-beginer",
@@ -103,7 +103,7 @@
       "type": "project",
       "route": "/projects/freertos-beginer/",
       "group": "active",
-      "degree": 4
+      "degree": 6
     },
     {
       "id": "iwip",
@@ -111,7 +111,7 @@
       "type": "project",
       "route": "/projects/iwip/",
       "group": "core",
-      "degree": 5
+      "degree": 7
     },
     {
       "id": "mspm0g3507",
@@ -119,7 +119,23 @@
       "type": "project",
       "route": "/projects/mspm0g3507/",
       "group": "core",
-      "degree": 4
+      "degree": 6
+    },
+    {
+      "id": "peripheral-bus-and-storage-drivers",
+      "title": "总线与存储驱动配置流程",
+      "type": "topic",
+      "route": "/topics/embedded/peripheral-bus-and-storage-drivers/",
+      "group": "embedded",
+      "degree": 8
+    },
+    {
+      "id": "sensor-display-and-actuator-drivers",
+      "title": "传感、显示与执行器驱动配置流程",
+      "type": "topic",
+      "route": "/topics/embedded/sensor-display-and-actuator-drivers/",
+      "group": "embedded",
+      "degree": 7
     },
     {
       "id": "sensor-feedback-pipeline",
@@ -143,7 +159,7 @@
       "type": "project",
       "route": "/projects/watch/",
       "group": "core",
-      "degree": 8
+      "degree": 10
     }
   ],
   "edges": [
@@ -298,6 +314,16 @@
       "kind": "wikilink"
     },
     {
+      "source": "bootloader",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "bootloader",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "wikilink"
+    },
+    {
       "source": "embedded-architecture-evolution",
       "target": "ADR-0001-stage-image-before-boot",
       "kind": "wikilink"
@@ -509,6 +535,16 @@
     },
     {
       "source": "flight",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "flight",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "flight",
       "target": "sensor-feedback-pipeline",
       "kind": "frontmatter"
     },
@@ -574,6 +610,26 @@
     },
     {
       "source": "iwip",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "iwip",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "iwip",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "iwip",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "iwip",
       "target": "task-and-bus-ownership",
       "kind": "frontmatter"
     },
@@ -599,12 +655,132 @@
     },
     {
       "source": "mspm0g3507",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "mspm0g3507",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "mspm0g3507",
       "target": "sensor-feedback-pipeline",
       "kind": "frontmatter"
     },
     {
       "source": "mspm0g3507",
       "target": "sensor-feedback-pipeline",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "bootloader",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "bootloader",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "ethernet-link-and-ip",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "flight",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "freertos-beginer",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "iwip",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "iwip",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "mspm0g3507",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "watch",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "peripheral-bus-and-storage-drivers",
+      "target": "watch",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "bootloader",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "flight",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "flight",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "freertos-beginer",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "iwip",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "iwip",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "mspm0g3507",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "mspm0g3507",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "watch",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "sensor-display-and-actuator-drivers",
+      "target": "watch",
       "kind": "wikilink"
     },
     {
@@ -721,6 +897,26 @@
       "source": "watch",
       "target": "embedded-stream-framing",
       "kind": "frontmatter"
+    },
+    {
+      "source": "watch",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "watch",
+      "target": "peripheral-bus-and-storage-drivers",
+      "kind": "wikilink"
+    },
+    {
+      "source": "watch",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "frontmatter"
+    },
+    {
+      "source": "watch",
+      "target": "sensor-display-and-actuator-drivers",
+      "kind": "wikilink"
     },
     {
       "source": "watch",

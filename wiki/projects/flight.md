@@ -5,7 +5,7 @@ type: "project"
 id: "flight"
 tags: ["stm32","freertos","imu","pid"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-04"
 draft: false
 repo: "Mangta517/flight"
 repo_url: "https://github.com/Mangta517/flight"
@@ -19,7 +19,7 @@ stars: 0
 synced_commit: "8b05c39baa1731cf4873d2caaa0db34a61b63e2c"
 featured: true
 tech_stack: ["STM32 HAL","FreeRTOS","Keil MDK","MPU6050","nRF24L01P","SPL006"]
-related_topics: ["task-and-bus-ownership","sensor-feedback-pipeline"]
+related_topics: ["task-and-bus-ownership","sensor-feedback-pipeline","sensor-display-and-actuator-drivers"]
 related_adrs: ["ADR-0002-assign-sensor-bus-owner"]
 mcu: "STM32F103C8（飞控与遥控）"
 signal_flow: ["MPU6050 采样", "姿态解算", "串级 PID", "混控与 PWM"]
@@ -55,6 +55,34 @@ highlights:
 | 遥控 | 蜂鸣器 | `PA12` `BUZZ`；告警任务读取回包故障位 |
 
 引脚来源为 [飞控 CubeMX](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/flight_hal.ioc)、[遥控 CubeMX](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/filght_remote_hal.ioc)。机械机头、实际电机接线和桨转向需在台架与 PWM 输出对照。
+
+按 `MX_I2C1_Init → flight_task → app_flight_init → my_mpu6050_init` 可以找到外设初始化和器件配置的交接处。[[sensor-display-and-actuator-drivers|查看 MPU6050 的逐项寄存器设置、14 B 首帧和零偏校准时机]]。
+
+## 逐项外设配置流程
+
+### 两端的启动与无线收发
+
+飞控端用 72 MHz 系统时钟，依次初始化 GPIO、USART3、TIM2、SPI2、I2C1，再识别射频模块、初始化气压计，最后创建任务。遥控端用 8 MHz HSI，依次初始化 GPIO、DMA、USART1、SPI2、I2C1、ADC1，再初始化射频和任务。两端均在调度器启动后由 SysTick 推进 FreeRTOS，并维护 HAL 毫秒计时。SWD 占用 PA13、PA14。[飞控 main](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/main.c#L94-L111) · [遥控 main 和时钟](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/main.c#L94-L163) · [节拍中断](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/stm32f1xx_it.c)
+
+**nRF24L01P。** 两端均把 `PB13/PB14/PB15` 配给 SPI2，`PB12` 管 CSN，`PA11` 管 CE。飞控 SPI 二级总线预分频为 4，遥控为 2。初始化先写、读回五字节 TX 地址，随后按收发角色配置 pipe 0、地址、自动应答及频道。头文件的 `CHANNEL` 实值为十进制 40，固定载荷 17 B。遥控发送后切收以取状态，飞控接收控制帧后回包。排查时先读回 SPI 寄存器，再看两边的地址、频道、载荷宽度和状态寄存器。[飞控 SPI](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/spi.c) · [遥控 SPI](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/spi.c) · [实际宏](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/nRF24L01P.h) · [射频配置与收发](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/nRF24L01P.c)
+
+### 飞控端
+
+| 外设 | 配置和数据交接 |
+| --- | --- |
+| MPU6050、硬件 I2C1 | `PB6/PB7` 设复用开漏、400 kHz，飞行任务通过 `app_flight_init` 复位、唤醒 IMU，配置 ±2 g、±2000 °/s、500 Hz。每次从 `0x3B` 连读 14 B，跳过温度两字节，输出加速度和角速度。[[sensor-display-and-actuator-drivers|查看寄存器写入次序和首帧]]。[I2C 参数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/i2c.c) · [初始化与读数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/my_mpu6050.c) |
+| SPL006 气压计 | 同一 I2C1 上用地址 `0x77`。启动先读 ID 并取出厂系数，温度和压力均设 64 次/秒、16 倍过采样，配合移位后进入连续测量。飞行任务分频调用更新函数，驱动检查各自就绪位，再读 3 B 并符号扩展、补偿。[系数、模式与数据](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/spl006.c) |
+| TIM2 四路电机 PWM | `PA0–PA3` 依次使用 CH1–CH4，设置 `PSC=8、ARR=999`、PWM1 和初始比较值 0。应用绑定每个电机的定时器通道，启动输出；驱动把速度值限到 0–1000 后写 CCR。核对时按下文混控表对应通道，先看 CCR 变化。[四路配置](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/tim.c) · [启动与写 CCR](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/timer_motor.c) |
+| 状态灯、调试串口 | `PB1/PB9` 配推挽输出，LED 任务按状态调用 GPIO 置位或复位。`PB10/PB11` 复用为 USART3 TX/RX，115200、8N1；上电日志可用于确认主入口是否已运行到射频和传感器初始化前。[引脚](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Inc/main.h) · [LED 驱动](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/LED.c) · [USART3](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/usart.c) |
+
+### 遥控端
+
+| 外设 | 配置和数据交接 |
+| --- | --- |
+| 四轴摇杆、ADC1 和 DMA1 | `PA0–PA3` 配为模拟输入。ADC 扫描顺序是通道 **0、1、3、2**；DMA1 Channel1 以循环模式写四个半字。`joystick_task` 调 `Joystick_Init` 开始传输，随后 `adc_buf[0..3]` 依次解释成油门、偏航、俯仰、横滚。检查轴互换时要同时比对 ADC 的 rank 和数组下标。[ADC 序列与 DMA](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/adc.c) · [缓冲映射](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/joystick.c) |
+| SSD1306 OLED | I2C1 重映射到 `PB8/PB9`，400 kHz。显示任务启动后探测写地址 `0x78`、`0x7A`，关显、配置面板并开显。写指令用控制字节 `0x00`，图像数据用 `0x40`；可先观察地址 ACK，再看页面更新。[I2C 重映射](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/i2c.c) · [OLED 地址探测与写屏](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/oled.c) |
+| 六键输入 | 上/下在 `PC14/PC15`，左/右在 `PA6/PA7`，两顶键在 `PA15/PB11`。扫描读低电平、消抖后复读并等待松开，任务消费键值。PA15 分给按键，调试沿用双线 SWD。[引脚定义](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Inc/main.h) · [扫描函数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/key.c) |
+| 蜂鸣器、调试串口 | `PA12` 由 GPIO 拉高鸣响、拉低关闭，告警任务读飞控回包状态来驱动它。`PA9/PA10` 分配给 USART1，115200、8N1，用于遥控端调试输出。[蜂鸣器](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/buzz.c) · [任务入口](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/application/application_freertos_task.c) · [USART1](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/usart.c) |
 
 ## 架构与执行机制
 
