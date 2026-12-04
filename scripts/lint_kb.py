@@ -72,9 +72,11 @@ SOURCE_LINK = re.compile(
     r"https://github\.com/(?P<repo>[\w-]+/[\w.-]+)/(?P<kind>blob|tree)/"
     r"(?P<ref>[^/\s<>()\[\]`\"'?#、，。；：！？]+)"
     r"(?:/(?P<path>(?:\\[()]|\([^()\s<>]*\)|[^()\s<>\[\]`\"'?#、，。；：！？])*))?"
+    r"(?:\?(?:\\[()]|\([^()\s<>]*\)|[^#()\s<>\[\]`\"'、，。；：！？])*)?"
     r"(?:#[^\s<>()\[\]`\"'\\、，。；：！？]+)?",
     re.I,
 )
+SOURCE_MENTION = re.compile(r"<(?P<angle>https://github\.com/[^<>\n \t]*[ \t][^<>\n]*)>|" + SOURCE_LINK.pattern, re.I)
 MERMAID_TYPE = re.compile(
     r"^(?P<type>flowchart|graph|sequenceDiagram|stateDiagram(?:-v2)?|classDiagram|erDiagram|xychart-beta)(?=\s|;|$)"
 )
@@ -152,15 +154,22 @@ def record_resource_destination(rule, tag, marker_offset):
         if not matched or silent or not state.env.get("resource_destinations"):
             return matched
 
+        token = next(token for token in state.tokens[count:] if token.tag == tag)
         label_end = state.md.helpers.parseLinkLabel(state, start + marker_offset, tag == "a")
+        if tag == "img" and token.children:
+            token.meta["image_label_start"] = start + marker_offset + 1
+        if "label" in token.meta:
+            token.meta["reference_span"] = (start, state.pos)
+            token.meta["reference_suffix"] = label_end + 1
+            return matched
+
         if state.src[label_end + 1:label_end + 2] != "(":
             return matched
         pos = label_end + 2
         while pos < state.pos and state.src[pos] in " \t\n":
             pos += 1
         destination = state.md.helpers.parseLinkDestination(state.src, pos, state.pos)
-        token = next(token for token in state.tokens[count:] if token.tag == tag)
-        if destination.ok and not token.meta.get("label"):
+        if destination.ok:
             token.meta["destination_span"] = (pos, destination.pos)
         return matched
 
@@ -213,7 +222,18 @@ def wikilinks(body):
 
 
 def source_links(body):
-    return SOURCE_LINK.finditer(visible_markup(body))
+    for match in SOURCE_MENTION.finditer(visible_markup(body)):
+        angle = match["angle"]
+        if angle is None:
+            yield match.start(), match
+            continue
+        url = re.sub(r"[ \t]", lambda char: quote(char[0]), angle)
+        link = SOURCE_LINK.fullmatch(url)
+        if link:
+            yield match.start("angle"), link
+        else:
+            for link in SOURCE_LINK.finditer(angle):
+                yield match.start("angle") + link.start(), link
 
 
 def mermaid_fences(tokens):
@@ -271,28 +291,45 @@ def section_at(headings, line):
     return "", ""
 
 
-def markdown_link_labels(tokens, lines, offsets):
+def evidence_link_mentions(body, tokens, env, lines, offsets):
     labels = {}
+    mentions = []
+    definitions = [*env.get("references", {}).values(), *env.get("duplicate_refs", [])]
+    excluded = [(offsets[first], offsets[last]) for first, last in (ref["map"] for ref in definitions)]
     for token in tokens:
         if token.type != "inline":
             continue
         positions = None
         for index, child in enumerate(token.children):
-            span = child.meta.get("destination_span")
-            if child.type != "link_open" or span is None:
+            reference = child.meta.get("reference_span")
+            destination = child.meta.get("destination_span")
+            if child.type != "link_open" or (reference is None and destination is None):
                 continue
             if positions is None:
                 positions = inline_source_positions(token, lines, offsets)
-            start = span[0]
-            if token.content[start] == "<":
-                start += 1
             label_tokens = []
             for label_token in token.children[index + 1:]:
                 if label_token.type == "link_close":
                     break
                 label_tokens.append(label_token)
-            labels[positions[start]] = markdown_inline_text(label_tokens)
-    return labels
+            label = markdown_inline_text(label_tokens)
+            if reference is not None:
+                first, last = reference
+                start = positions[first]
+                excluded.append((start, positions[last - 1] + 1))
+                link = SOURCE_LINK.fullmatch(child.attrs["href"])
+                if link:
+                    mentions.append((start, link, label))
+            else:
+                start = destination[0]
+                if token.content[start] == "<":
+                    start += 1
+                labels[positions[start]] = label
+
+    for start, link in source_links(body):
+        if not any(first <= start < last for first, last in excluded):
+            mentions.append((start, link, labels.get(start)))
+    return sorted(mentions, key=lambda mention: mention[0])
 
 
 def unescape_source_path(path):
@@ -306,22 +343,22 @@ def c_file_kind(path):
 def extract_evidence_links(note, registered_repos):
     lines = note.body.split("\n")
     offsets = line_offsets(lines)
-    tokens = MARKDOWN.parse(note.body, {"resource_destinations": True})
+    env = {"resource_destinations": True}
+    tokens = MARKDOWN.parse(note.body, env)
     headings = extract_headings(note.body, tokens)
-    labels = markdown_link_labels(tokens, lines, offsets)
     entries = []
-    for link in source_links(note.body):
+    for start, link, label in evidence_link_mentions(note.body, tokens, env, lines, offsets):
         repo = link["repo"]
         path = unquote(unescape_source_path(link["path"] or ""))
         file_kind = c_file_kind(path)
         project_id = registered_repos.get(repo.casefold())
         if not project_id or link["kind"].lower() != "blob" or not file_kind or not SHA.fullmatch(link["ref"]):
             continue
-        section, slug = section_at(headings, bisect_right(offsets, link.start()) - 1)
+        section, slug = section_at(headings, bisect_right(offsets, start) - 1)
         entry = {
             "url": unescape_source_path(link[0]), "repo": repo, "kind": "blob", "project_id": project_id,
             "commit": link["ref"], "path": path,
-            "label": labels.get(link.start()) or PurePosixPath(path).name or repo, "section": section,
+            "label": label or PurePosixPath(path).name or repo, "section": section,
             "language": "c", "file_kind": file_kind,
         }
         line_range = re.fullmatch(r"L([1-9][0-9]*)(?:-L([1-9][0-9]*))?", entry["url"].partition("#")[2])
@@ -602,6 +639,20 @@ def checked_snapshot_path(key, *parts):
     return path
 
 
+def source_cache_paths(sources):
+    if not sources.exists():
+        return set()
+    paths = set()
+    pending = [sources]
+    while pending:
+        for entry in pending.pop().iterdir():
+            if not entry.is_symlink() and not entry.is_junction() and entry.is_dir():
+                pending.append(entry)
+            else:
+                paths.add(entry.relative_to(sources).as_posix())
+    return paths
+
+
 def git_blob_sha(raw):
     return hashlib.sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
 
@@ -636,7 +687,7 @@ def load_source_anchors(notes, repos, trees):
                 "engineering_details", "related_docs"}
     ids = {key.casefold() for key in notes}
     anchors, errors = [], []
-    sources, snapshot_meta = {}, {}
+    sources, snapshot_meta, declared_paths = {}, {}, {}
     for number, spec in enumerate(specs, start=1):
         prefix = f"{SOURCE_ANCHORS_PATH}: 第 {number} 条精讲"
         try:
@@ -647,6 +698,8 @@ def load_source_anchors(notes, repos, trees):
                     raise ValueError(f"{field} 必须为非空单行字符串")
             anchor_id, key, path = spec["id"], spec["project_id"], spec["path"]
             prefix += f" ({anchor_id})"
+            if valid_source_path(path):
+                declared_paths.setdefault(key, set()).add(path)
             if not re.fullmatch(SLUG, anchor_id) or anchor_id in ids:
                 raise ValueError("id 必须是全库唯一的英文 kebab-case")
             ids.add(anchor_id)
@@ -665,7 +718,7 @@ def load_source_anchors(notes, repos, trees):
                 meta = json.loads(meta_path.read_text(encoding="utf-8"))
                 if not isinstance(meta, dict) or meta.get("commit") != commit:
                     raise ValueError("源码缓存的 meta.json 提交与档案不一致")
-                snapshot_meta[key] = meta.get("source_blobs")
+                snapshot_meta[key] = meta.get("source_blobs", {})
             if (key, path) not in sources:
                 source = checked_snapshot_path(key, "sources", *path.split("/"))
                 if not source.is_file():
@@ -718,6 +771,28 @@ def load_source_anchors(notes, repos, trees):
             })
         except (OSError, ValueError) as error:
             errors.append(f"{prefix}: {error}")
+    for key, item in repos.items():
+        if not item.get("snapshot_commit"):
+            continue
+        try:
+            cached_paths = source_cache_paths(checked_snapshot_path(key, "sources"))
+            declared = declared_paths.get(key, set())
+            for path in sorted(cached_paths - declared):
+                errors.append(f"raw/snapshots/{key}/sources/{path}: 源码缓存文件未列入精讲清单")
+            if key not in snapshot_meta:
+                meta_path = checked_snapshot_path(key, "meta.json")
+                if meta_path.is_file():
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    if isinstance(meta, dict):
+                        snapshot_meta[key] = meta.get("source_blobs", {})
+            blobs = snapshot_meta.get(key, {})
+            if not isinstance(blobs, dict):
+                errors.append(f"raw/snapshots/{key}/meta.json: source_blobs 必须是映射")
+            else:
+                for path in sorted(blobs.keys() - declared):
+                    errors.append(f"raw/snapshots/{key}/meta.json: source_blobs 条目未列入精讲清单 ({path})")
+        except (OSError, ValueError) as error:
+            errors.append(f"raw/snapshots/{key}/sources: 无法核对源码缓存 ({error})")
     return anchors, errors
 
 
@@ -891,7 +966,7 @@ def check_registry(notes, repos):
 
 
 def check_source_links(note, registered, trees):
-    for link in source_links(note.body):
+    for _, link in source_links(note.body):
         entry = registered.get(link["repo"].casefold())
         if entry is None:
             continue

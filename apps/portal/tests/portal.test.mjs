@@ -385,6 +385,8 @@ test('preview-site: blocks open redirects, traversal, bad encoding, backslashes,
   fs.writeFileSync(path.join(distDir, 'index.html'), '<h1>Home</h1>', 'utf-8');
   fs.writeFileSync(path.join(distDir, '404.html'), '<h1>Custom 404</h1>', 'utf-8');
   fs.writeFileSync(path.join(distDir, 'graph', 'index.html'), '<h1>Graph</h1>', 'utf-8');
+  fs.writeFileSync(path.join(distDir, 'graph', 'Board.svg'), '', 'utf-8');
+  fs.writeFileSync(path.join(distDir, 'Page.html'), '<h1>Page</h1>', 'utf-8');
   fs.writeFileSync(path.join(tmp, 'outside.txt'), 'do-not-serve', 'utf-8');
 
   // 1. Root base server (SITE_BASE = '')
@@ -418,6 +420,11 @@ test('preview-site: blocks open redirects, traversal, bad encoding, backslashes,
   const headRes = await rawHttpRequest(rootPort, 'HEAD', '/graph/');
   assert.equal(headRes.status, 200);
   assert.equal(headRes.body, '');
+  assert.equal((await rawHttpRequest(rootPort, 'GET', '/graph/Board.svg')).status, 200);
+  assert.equal((await rawHttpRequest(rootPort, 'GET', '/Page')).status, 200);
+  for (const wrongCase of ['/GRAPH/', '/graph/INDEX.html', '/graph/board.svg', '/page']) {
+    assert.equal((await rawHttpRequest(rootPort, 'GET', wrongCase)).status, 404, wrongCase);
+  }
   const postRes = await rawHttpRequest(rootPort, 'POST', '/graph/');
   assert.equal(postRes.status, 405);
   assert.equal(postRes.headers.allow, 'GET, HEAD');
@@ -625,16 +632,15 @@ test('hero metric cards: all 4 tiles are interactive links backed by C-only evid
   assert.doesNotMatch(docSourceAnchorsAstro, /<script\s+is:inline/);
   const customCss = fs.readFileSync(path.join(portalSrc, 'styles/custom.css'), 'utf-8');
   assert.match(cSourceCardAstro, /data-c-copy/);
-  assert.match(cSourceCardAstro, /data-c-toggle/);
-  assert.match(cSourceCardAstro, /data-c-code-body/);
-  assert.match(cSourceCardAstro, /aria-expanded="false"/);
-  assert.match(cSourceCardAstro, /aria-controls=\{codePanelId\}/);
+  assert.match(cSourceCardAstro, /<details[^>]*data-c-code-box[^>]*>\s*<summary\b/);
+  assert.match(cSourceCardAstro, /<summary[^>]*aria-controls=\{codePanelId\}/);
+  assert.match(cSourceCardAstro, /data-c-code-body>/);
   assert.match(evidenceAstro, /data-c-toggle-all/);
   assert.match(docSourceAnchorsAstro, /data-c-toggle-all/);
   assert.match(cSourceCardAstro, /\.kb-cs-pre\s*\{[^}]*white-space:\s*normal;/s);
   assert.match(customCss, /\.kb-c-line\s*\{[^}]*white-space:\s*normal;/s);
   assert.match(customCss, /\.kb-c-line-code\s*\{[^}]*white-space:\s*pre;/s);
-  assert.match(customCss, /\.kb-cs-code-body\[hidden\]\s*\{[^}]*display:\s*block !important;/s);
+  assert.match(customCss, /\.kb-cs-code-box::details-content\s*\{[^}]*content-visibility:\s*visible;/s);
 
   // Extractors match published C-only evidence subset and exact diagram counts across all published docs
   const catalog = JSON.parse(fs.readFileSync(path.join(repoRoot, 'data/catalog.json'), 'utf-8'));
@@ -671,6 +677,11 @@ test('hero metric cards: all 4 tiles are interactive links backed by C-only evid
       `evidence_count mismatch for ${doc.id}: got ${doc.evidence_count}, expected C-only ${cEv.length} or raw ${allEv.length}`,
     );
     assert.equal(dg.length, doc.mermaid_count, `mermaid_count mismatch for ${doc.id}`);
+    assert.deepEqual(
+      dg.map((diagram) => diagram.section_slug),
+      (doc.diagrams || []).map((diagram) => diagram.section_slug),
+      `diagram section anchor mismatch for ${doc.id}`,
+    );
     totalCOnly += cEv.length;
     totalAllRaw += allEv.length;
     totalDiagrams += dg.length;
@@ -726,6 +737,34 @@ test('hero metric cards: all 4 tiles are interactive links backed by C-only evid
 
   const ctxMap = extractEvidenceContextMap(sampleMd);
   assert.equal(ctxMap.size, 2);
+  const url = `https://github.com/owner/demo/blob/${sha}/src/main.c?plain=1&foo=bar#L7-L10`;
+  const referenceMd = [
+    '## First', '', '[`first`][src] and [src][]', '',
+    '## Second', '', '> [second][SRC]', '> [src]', '',
+    '## Definitions', '', '[SRC]:', `  <${url}>`,
+    `[src]: https://github.com/owner/demo/blob/${sha}/src/duplicate.c`,
+    `[unused]: https://github.com/owner/demo/blob/${sha}/src/unused.c`,
+    '[empty]: <>',
+  ].join('\n');
+  const references = extractEvidenceLinks(referenceMd);
+  assert.deepEqual(references.map(({ label, section_slug }) => [label, section_slug]), [
+    ['first', 'first'], ['src', 'first'], ['second', 'second'], ['src', 'second'],
+  ]);
+  assert.ok(references.every((entry) => entry.url === url && entry.start_line === 7 && entry.end_line === 10));
+  assert.equal(extractEvidenceContextMap(referenceMd).get(url).length, 4);
+  const spacedUrl = url.replace('src/main.c?plain=1&foo=bar#L7-L10', 'Source Files/main.c?plain=1#L2');
+  const spacedMd = [
+    '[ref][src]', '', `[src]: <${spacedUrl}>`, '',
+    `[inline](<${spacedUrl}>)`, '', `[outside](${url.replace("owner/demo", "outside/demo")})`,
+  ].join('\n');
+  const registry = new Map([['owner/demo', 'demo']]);
+  const spacedLinks = extractEvidenceLinks(spacedMd, registry);
+  assert.deepEqual(spacedLinks.map(({ label, path, start_line }) => [label, path, start_line]), [
+    ['ref', 'Source Files/main.c', 2],
+    ['inline', 'Source Files/main.c', 2],
+  ]);
+  assert.ok(spacedLinks.every((entry) => entry.url.includes('Source%20Files/main.c?plain=1#L2')));
+  assert.deepEqual(extractEvidenceLinks(spacedMd, new Map()), []);
   assert.equal(isCSourcePath('a/b.c'), true);
   assert.equal(isCSourcePath('a/b.H'), true);
   assert.equal(isCSourcePath('a/b.py'), false);
@@ -764,6 +803,9 @@ test('c-highlight: tokenizes embedded C99 safely with real line numbers, multi-l
   assert.equal(res.startLine, 35);
   assert.equal(res.endLine, 45);
   assert.equal(res.totalLines, 11);
+  const blankEnd = highlightCCode('int example;\r\n', { startLine: 10, highlightLines: [11] });
+  assert.equal(blankEnd.endLine, 11);
+  assert.deepEqual(blankEnd.lines[1], { lineNo: 11, isHighlighted: true, html: '&#8203;' });
 
   // Preprocessor + angle-bracket header escaped safely
   assert.match(res.lines[0].html, /<span class="kb-c-pp">#include<\/span>/);

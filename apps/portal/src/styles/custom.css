@@ -2594,8 +2594,8 @@ h6,
     display: none !important;
   }
 
-  .kb-cs-code-body[hidden] {
-    display: block !important;
+  .kb-cs-code-box::details-content {
+    content-visibility: visible;
   }
 
   .kb-table-scroll[hidden] {

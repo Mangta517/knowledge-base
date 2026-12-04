@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -110,6 +111,26 @@ class LintTests(TemporaryWorkspace):
             self.assertIn("snapshot_commit", lint.load_source_anchors(notes, self.repos, trees)[1][0])
         self.write("raw/snapshots/demo/sources/src/main file.c", "int service(void);")
         self.assertIn("blob 校验值不一致", lint.load_source_anchors(notes, self.repos, trees)[1][0])
+
+    def test_source_anchor_rejects_extra_cached_file(self):
+        spec = self.source_anchor()
+        extra = "raw/snapshots/demo/sources/extra/unused.c"
+        self.write(extra, "int unused;")
+        self.write(lint.SOURCE_ANCHORS_PATH, json.dumps([spec]))
+        notes = {"demo": self.project}
+        _, trees = lint.check_registry(notes, self.repos)
+        _, errors = lint.load_source_anchors(notes, self.repos, trees)
+        self.assertEqual(errors, [f"{extra}: 源码缓存文件未列入精讲清单"])
+
+    def test_source_blobs_without_cached_files_are_rejected(self):
+        self.snapshot()
+        self.write("raw/snapshots/demo/meta.json", json.dumps({
+            "commit": SHA, "source_blobs": {"src/main file.c": NEW_SHA},
+        }))
+        _, errors = lint.load_source_anchors({"demo": self.project}, self.repos, {})
+        self.assertEqual(errors, [
+            "raw/snapshots/demo/meta.json: source_blobs 条目未列入精讲清单 (src/main file.c)",
+        ])
 
     def test_build_indexes_slices_offline_and_reuses_output_bytes(self):
         spec = self.source_anchor()
@@ -420,6 +441,8 @@ class LintTests(TemporaryWorkspace):
         repo = "https://github.com/OWNER/Demo"
         self.project.body = (
             f"[有效]({repo}/blob/{SHA}/src/main%20file.c#L2-L6)\n"
+            f"[带空格的引用][src]\n\n[src]: <{repo}/blob/{SHA}/src/main file.c#L2>\n\n"
+            f"[带空格的内联目标](<{repo}/blob/{SHA}/src/main file.c#L3>)\n"
             f"<{repo}/blob/{SHA}/src/name(x).c>\n"
             f"[目录]({repo}/tree/{SHA}/src/)\n"
             f"[浮动]({repo}/blob/main/Makefile)\n"
@@ -699,6 +722,41 @@ int port
             with self.subTest(field=field), patch.dict(item[field][0], {key: "修改后"}):
                 self.assertIsNone(indexes.reuse_timestamp(data))
 
+    def test_full_corpus_keeps_reference_definitions_local_to_each_note(self):
+        notes = {}
+        for name, body in {
+            "uart": "[串口][SRC] 和 [src][]，保留未解析的 [spi-only]。\n\n"
+                    "> ![图][src]\n>\n> [src]: <https://example.org/uart.c> \"串口\"\n\n"
+                    "[SRC]: https://example.org/ignored.c\n\n"
+                    "`[src]`",
+            "spi": "[src] 和 [spi-only]\n\n[src]: https://example.org/spi.c\n"
+                   "[spi-only]: https://example.org/spi.h",
+        }.items():
+            notes[name] = lint.Note(Path(f"wiki/topics/{name}.md"), {
+                "id": name, "type": "topic", "title": name, "description": name, "related_projects": [],
+            }, body)
+        full = indexes.build_text(notes)["llms-full.txt"]
+        rendered = lint.MARKDOWN.render(full)
+        self.assertEqual(re.findall(r'href="([^"]+)"', rendered), [
+            "https://example.org/uart.c", "https://example.org/uart.c",
+            "https://example.org/spi.c", "https://example.org/spi.h",
+        ])
+        self.assertIn('<img src="https://example.org/uart.c" alt="图" title="串口" />', rendered)
+        self.assertIn("保留未解析的 [spi-only]", rendered)
+        self.assertIn("<code>[src]</code>", rendered)
+
+    def test_corpus_scopes_references_inside_image_alt_text(self):
+        body = (
+            "> ![ [接线][manual] ][diagram]\n"
+            "> ![ [手册][manual] ](/image.png)\n\n"
+            "[manual]: /manual\n[diagram]: /diagram.svg"
+        )
+        original = lint.MARKDOWN.render(body)
+        self.assertIn('alt=" 接线 "', original)
+        self.assertIn('alt=" 手册 "', original)
+        scoped = indexes.scope_corpus_references(body, "kb-ref-demo")
+        self.assertEqual(lint.MARKDOWN.render(scoped), original)
+
     def test_extract_evidence_preserves_labels_heading_and_fixed_refs(self):
         repo = "https://github.com/Owner/Demo"
         base = f"{repo}/blob/{SHA}/src"
@@ -731,6 +789,27 @@ int port
         self.assertEqual(second["section_slug"], "接口--usart1-1")
         self.assertEqual(second["file_kind"], "header")
         self.assertEqual((second["start_line"], second["end_line"]), (20, 20))
+
+    def test_reference_evidence_uses_each_citing_section(self):
+        base = f"https://github.com/owner/demo/blob/{SHA}/src"
+        url = f"{base}/main.c?plain=1&foo=bar#L7-L10"
+        note = lint.Note(Path("wiki/projects/demo.md"), {"title": "示例"}, (
+            f"## First\n\n[`first`][src] and [src][]\n\n"
+            f"## Second\n\n> [second][SRC]\n> [src]\n\n"
+            f"## Definitions\n\n[SRC]:\n  <{url}>\n"
+            f"[src]: {base}/duplicate.c\n"
+            f"[unused]: {base}/unused.c\n"
+        ))
+        links = lint.extract_evidence_links(note, {"owner/demo": "demo"})
+        self.assertEqual([(link["section_slug"], link["label"]) for link in links], [
+            ("first", "first"), ("first", "src"), ("second", "second"), ("second", "src"),
+        ])
+        self.assertEqual([(link["url"], link["path"], link["start_line"], link["end_line"]) for link in links], [
+            (url, "src/main.c", 7, 10),
+        ] * 4)
+        self.assertEqual(list(lint.check_source_links(note, {"owner/demo": ("demo", SHA)}, {
+            "demo": ({"src/main.c", "src/duplicate.c", "src/unused.c"}, set()),
+        })), [])
 
     def test_extract_diagrams_uses_visible_headings_and_top_level_fences(self):
         note = lint.Note(Path("wiki/projects/demo.md"), {"title": "文档标题"}, (
@@ -776,6 +855,24 @@ class SyncTests(TemporaryWorkspace):
         self.head = {"sha": SHA, "commit": {"tree": {"sha": NEW_SHA}, "committer": {"date": "2026-11-24"}}}
         self.enterContext(patch.object(sync, "head", return_value=self.head))
 
+    def test_source_sync_clears_stale_blob_metadata_without_a_sources_directory(self):
+        sync.write_registry(self.registry)
+        self.write("raw/snapshots/demo/readme.md", "README")
+        self.write("raw/snapshots/demo/tree.txt", "old.c\n")
+        info = {"repo": "owner/demo", "commit": SHA}
+        for args in (["--all"], ["demo", "--force"]):
+            with self.subTest(args=args):
+                meta = self.write("raw/snapshots/demo/meta.json", json.dumps({
+                    **info, "source_blobs": {"old.c": NEW_SHA},
+                }))
+                with (patch.object(sync, "gh", return_value={"private": False, "visibility": "public"}) as gh,
+                      patch.object(sys, "argv", ["sync_github.py", "--sync-sources", *args]),
+                      contextlib.redirect_stdout(io.StringIO())):
+                    self.assertEqual(sync.main(), 0)
+                gh.assert_called_once_with("api", "repos/owner/demo", "--jq", "{private, visibility}")
+                self.assertEqual(json.loads(meta.read_text(encoding="utf-8")), info)
+                self.assertFalse(meta.with_name("sources").exists())
+
     def test_pinned_source_sync_keeps_bytes_and_rolls_back_on_download_failure(self):
         self.item.update(available=True, visibility="public", publish_policy="public")
         sync.write_registry(self.registry)
@@ -816,6 +913,12 @@ class SyncTests(TemporaryWorkspace):
                 self.assertEqual(before[Path("sources") / path], raw)
             self.assertEqual(sync.main(), 0)
             tree.assert_called_once()
+            extra = self.write("raw/snapshots/demo/sources/extra/unused.c", "int unused;")
+            self.assertEqual(sync.main(), 0)
+            self.assertFalse(extra.exists())
+            self.assertEqual(current_files(), before)
+            self.assertEqual(raw_response, [])
+            self.assertEqual(tree.call_count, 2)
             secret = b"ghp_" + b"x" * 30
             for failure, reason in ((secret, "疑似凭据"), (sync.GitHubError("下载失败"), "下载失败")):
                 with self.subTest(reason=reason):
@@ -1036,6 +1139,7 @@ class CurrentRepositoryTests(unittest.TestCase):
             self.assertIn(edge["source"], published)
 
         motifs = Counter()
+        registered_repos = {project["repo"].casefold(): project["id"] for project in catalog["projects"]}
         for kind, (directory, _) in lint.SECTIONS.items():
             for item in catalog[lint.OUTPUT_KEYS.get(kind, directory)]:
                 note = published[item["id"]]
@@ -1055,13 +1159,8 @@ class CurrentRepositoryTests(unittest.TestCase):
                 for key in ("reading_minutes", "mermaid_count", "table_count", "evidence_count", "word_count"):
                     self.assertIs(type(item[key]), int)
                 self.assertIs(type(item["has_human_notes"]), bool)
-                pinned_links = [
-                    link for link in lint.source_links(note.body)
-                    if lint.SHA.fullmatch(link["ref"]) and link["kind"].lower() == "blob"
-                    and Path(link["path"]).suffix.lower() in {".c", ".h"}
-                ]
                 self.assertEqual(len(item["evidence_links"]), item["evidence_count"])
-                self.assertEqual(len(pinned_links), item["evidence_count"])
+                self.assertEqual(item["evidence_links"], lint.extract_evidence_links(note, registered_repos))
                 self.assertEqual(len(item["diagrams"]), item["mermaid_count"])
                 self.assertEqual([code.strip() for code in lint.mermaid_blocks(note.body)], [entry["source"] for entry in item["diagrams"]])
         self.assertEqual(stats["by_backdrop_motif"], dict(motifs))

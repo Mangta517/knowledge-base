@@ -1,16 +1,20 @@
-import { parse, postprocess, preprocess } from 'micromark';
+import { compile, parse, postprocess, preprocess } from 'micromark';
+import { decodeString } from 'micromark-util-decode-string';
+import { parseFragment } from 'parse5';
 
 const CODE_TYPES = new Set(['codeText', 'codeIndented', 'codeFenced']);
 const CONTAINER_TYPES = new Set(['blockQuote', 'listOrdered', 'listUnordered']);
 
 const SOURCE_LINK_RE =
-  /https:\/\/github\.com\/(?<repo>[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+)\/(?<kind>blob|tree)\/(?<ref>[0-9a-fA-F]{40})(?:\/(?<path>(?:\\[()]|\([^()\s<>]*\)|[^()\s<>[\]`"'?#、，。；：！？])*))?(?<hash>#[^\s<>)\]`"']*)?/gi;
+  /https:\/\/github\.com\/(?<repo>[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+)\/(?<kind>blob|tree)\/(?<ref>[0-9a-fA-F]{40})(?:\/(?<path>(?:\\[()]|\([^()\s<>]*\)|[^()\s<>[\]`"'?#、，。；：！？])*))?(?<query>\?(?:\\[()]|\([^()\s<>]*\)|[^#()\s<>\[\]`"'、，。；：！？])*)?(?<hash>#[^\s<>)\]`"']*)?/gi;
 
 const MERMAID_HEADER_RE =
   /^(?<type>flowchart|graph|sequenceDiagram|stateDiagram(?:-v2)?|classDiagram|erDiagram|xychart-beta)(?:\s+(?<dir>[A-Za-z0-9_-]+))?/;
 
 const C_SOURCE_PATH_RE = /\.[ch]$/i;
 const GITHUB_LINE_HASH_RE = /^#L(\d+)(?:-L?(\d+))?$/i;
+const SPACED_SOURCE_LINK_RE = /<(?<angle>https:\/\/github\.com\/[^<>\n \t]*[ \t][^<>\n]*)>/i;
+const SOURCE_MENTION_RE = new RegExp(SPACED_SOURCE_LINK_RE.source + '|' + SOURCE_LINK_RE.source, 'gi');
 
 export function isCSourcePath(filePath = '') {
   return typeof filePath === 'string' && C_SOURCE_PATH_RE.test(filePath.trim());
@@ -50,28 +54,115 @@ export function splitFrontmatterBody(raw = '') {
   return normalized;
 }
 
-export function slugifyHeading(raw = '', seenCounts = new Map()) {
-  const cleaned = String(raw)
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
-    .replace(/\[\[([^\]]+)\]\]/g, '$1')
-    .replace(/<[^>]+>/g, '')
-    .trim();
-  const base = cleaned
+export function slugifyHeading(title = '', seenCounts = new Map()) {
+  const base = title
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  if (!base) return '';
-  const count = seenCounts.get(base) || 0;
-  seenCounts.set(base, count + 1);
-  return count === 0 ? base : `${base}-${count}`;
+    .replace(/[^ \p{L}\p{M}\p{Nd}\p{Nl}\p{Pc}-]/gu, '')
+    .replace(/ /g, '-');
+  let slug = base;
+  let count = seenCounts.get(base) || 0;
+  while (seenCounts.has(slug)) {
+    count++;
+    slug = `${base}-${count}`;
+  }
+  seenCounts.set(base, count);
+  seenCounts.set(slug, 0);
+  return slug;
 }
 
 function maskRangePreserveNewlines(text) {
   return text.replace(/[^\n]/g, ' ');
+}
+
+function collectHeadings(events) {
+  const positions = events
+    .filter(([action, token]) => action === 'enter' && ['atxHeading', 'setextHeading'].includes(token.type))
+    .map(([, token]) => token.start.offset);
+  if (positions.length === 0) {
+    return [];
+  }
+  const root = parseFragment(compile()(events));
+  const headings = [];
+  const seenSlugs = new Map();
+  let index = 0;
+
+  function textContent(node) {
+    if (node.nodeName === '#text') {
+      return node.value;
+    }
+    return (node.childNodes || []).map(textContent).join('');
+  }
+
+  function visit(node) {
+    if (/^h[1-6]$/.test(node.tagName || '')) {
+      const offset = positions[index++];
+      const title = textContent(node)
+        .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+        .replace(/\[\[([^\]]+)\]\]/g, '$1')
+        .trim();
+      const slug = slugifyHeading(title, seenSlugs);
+      if (node.parentNode === root && ['h2', 'h3'].includes(node.tagName) && title) {
+        headings.push({ offset, title, slug });
+      }
+    }
+    for (const child of node.childNodes || []) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return headings;
+}
+
+function normalizeReference(label) {
+  return label.replace(/[\t\r\n ]+/g, ' ').replace(/^ | $/g, '').toLowerCase().toUpperCase();
+}
+
+function markdownReferences(body, events, maskedRanges) {
+  const definitions = new Map();
+  const references = [];
+  const stack = [];
+
+  for (const [action, { type, start, end }] of events) {
+    if (type === 'definition' || type === 'link' || type === 'image') {
+      if (action === 'enter') {
+        stack.push({ type, start: start.offset, end: end.offset });
+      } else {
+        const item = stack.pop();
+        if (type === 'definition') {
+          maskedRanges.push(item);
+          const key = normalizeReference(item.label);
+          if (!definitions.has(key)) {
+            definitions.set(key, decodeString(item.destination ?? ''));
+          }
+        } else if (type === 'link' && !item.inline && !stack.length) {
+          maskedRanges.push(item);
+          references.push(item);
+        }
+      }
+      continue;
+    }
+
+    const current = stack.at(-1);
+    if (action !== 'enter' || !current) {
+      continue;
+    }
+    if (type === 'definitionLabelString' || type === 'labelText') {
+      current.label = body.slice(start.offset, end.offset);
+    } else if (type === 'definitionDestinationString') {
+      current.destination = body.slice(start.offset, end.offset);
+    } else if (type === 'referenceString') {
+      current.reference = body.slice(start.offset, end.offset);
+    } else if (type === 'resource') {
+      current.inline = true;
+    }
+  }
+
+  return references.map(({ start, label = '', reference }) => ({
+    offset: start,
+    label: decodeString(label.replace(/`([^`]+)`/g, '$1')),
+    url: definitions.get(normalizeReference(reference ?? label)) || '',
+  }));
 }
 
 function analyzeMarkdown(body) {
@@ -127,7 +218,9 @@ function analyzeMarkdown(body) {
     }
   }
 
-  // Mask code blocks / inline code while preserving offsets & line breaks
+  const references = markdownReferences(body, events, maskedRanges);
+
+  // Mask code and reference syntax while preserving offsets and line breaks.
   maskedRanges.sort((a, b) => a.start - b.start);
   let visible = '';
   let cursor = 0;
@@ -148,25 +241,39 @@ function analyzeMarkdown(body) {
   // Strip HTML comments while preserving offsets
   visible = visible.replace(/<!--[\s\S]*?-->/g, (comment) => maskRangePreserveNewlines(comment));
 
-  // Collect visible H2/H3 headings with their offsets and Starlight-compatible slugs
-  const headings = [];
-  const seenSlugs = new Map();
-  const headingRe = /^(#{2,3})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/gm;
-  for (const match of visible.matchAll(headingRe)) {
-    const rawTitle = match[2].trim();
-    if (!rawTitle) continue;
-    const cleanTitle = rawTitle
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-      .trim();
-    headings.push({
-      offset: match.index ?? 0,
-      title: cleanTitle,
-      slug: slugifyHeading(cleanTitle, seenSlugs),
-    });
-  }
+  return { visible, headings: collectHeadings(events), mermaidBlocks, references };
+}
 
-  return { visible, headings, mermaidBlocks };
+function matchSourceDestination(url) {
+  const encoded = url.replace(/[ \t]/g, (space) => encodeURIComponent(space));
+  const [match] = encoded.matchAll(SOURCE_LINK_RE);
+  if (match?.index === 0 && match[0].length === encoded.length) {
+    return match;
+  }
+}
+
+function evidenceMentions(body, { visible, references }) {
+  const mentions = [];
+  for (const raw of visible.matchAll(SOURCE_MENTION_RE)) {
+    const angle = raw.groups.angle;
+    let offset = raw.index;
+    let match = raw;
+    if (angle !== undefined) {
+      offset++;
+      match = matchSourceDestination(angle);
+      if (!match) {
+        continue;
+      }
+    }
+    mentions.push({ match, offset, label: extractMarkdownLinkLabel(body, offset) });
+  }
+  for (const { offset, label, url } of references) {
+    const match = matchSourceDestination(url);
+    if (match) {
+      mentions.push({ match, offset, label });
+    }
+  }
+  return mentions.sort((a, b) => a.offset - b.offset);
 }
 
 function findNearestHeading(headings, offset) {
@@ -292,10 +399,9 @@ function extractLineContext(body, offset, linkLabel) {
  */
 export function extractEvidenceContextMap(rawMarkdown) {
   const body = splitFrontmatterBody(rawMarkdown);
-  const { visible } = analyzeMarkdown(body);
   const byUrl = new Map();
 
-  for (const match of visible.matchAll(SOURCE_LINK_RE)) {
+  for (const { match, offset, label } of evidenceMentions(body, analyzeMarkdown(body))) {
     const groups = match.groups || {};
     const kind = (groups.kind || 'blob').toLowerCase() === 'tree' ? 'tree' : 'blob';
     const rawPath = groups.path || '';
@@ -305,9 +411,11 @@ export function extractEvidenceContextMap(rawMarkdown) {
     const repo = groups.repo || '';
     const commit = groups.ref || '';
     const hash = groups.hash || '';
-    const offset = match.index ?? 0;
-    const url = `https://github.com/${repo}/${kind}/${commit}${rawPath ? `/${rawPath}` : ''}${hash}`;
-    const label = extractMarkdownLinkLabel(body, offset);
+    let url = `https://github.com/${repo}/${kind}/${commit}`;
+    if (rawPath) {
+      url += `/${rawPath}`;
+    }
+    url += `${groups.query || ''}${hash}`;
     const ctx = extractLineContext(body, offset, label);
     const list = byUrl.get(url) || [];
     list.push(ctx);
@@ -317,20 +425,23 @@ export function extractEvidenceContextMap(rawMarkdown) {
   return byUrl;
 }
 
-export function extractEvidenceLinks(rawMarkdown, repoToProjectId = new Map(), options = {}) {
+export function extractEvidenceLinks(rawMarkdown, repoToProjectId, options = {}) {
   const cOnly = options.cOnly !== false;
   const body = splitFrontmatterBody(rawMarkdown);
-  const { visible, headings } = analyzeMarkdown(body);
+  const markdown = analyzeMarkdown(body);
   const entries = [];
 
-  for (const match of visible.matchAll(SOURCE_LINK_RE)) {
+  for (const { match, offset, label: mdLabel } of evidenceMentions(body, markdown)) {
     const groups = match.groups || {};
     const repo = groups.repo || '';
+    const projectId = repoToProjectId?.get(repo.toLowerCase());
+    if (repoToProjectId && !projectId) {
+      continue;
+    }
     const kind = (groups.kind || 'blob').toLowerCase() === 'tree' ? 'tree' : 'blob';
     const commit = groups.ref || '';
     const rawPath = groups.path || '';
     const hash = groups.hash || '';
-    const offset = match.index ?? 0;
 
     const decodedPath = decodeGithubPath(rawPath);
     const isC = kind === 'blob' && isCSourcePath(decodedPath);
@@ -338,14 +449,16 @@ export function extractEvidenceLinks(rawMarkdown, repoToProjectId = new Map(), o
       continue;
     }
 
-    const baseUrl = `https://github.com/${repo}/${kind}/${commit}${rawPath ? `/${rawPath}` : ''}${hash}`;
-    const heading = findNearestHeading(headings, offset);
-    const mdLabel = extractMarkdownLinkLabel(body, offset);
+    let baseUrl = `https://github.com/${repo}/${kind}/${commit}`;
+    if (rawPath) {
+      baseUrl += `/${rawPath}`;
+    }
+    baseUrl += `${groups.query || ''}${hash}`;
+    const heading = findNearestHeading(markdown.headings, offset);
     const fallbackLabel = decodedPath
       ? decodedPath.replace(/\/+$/, '').split('/').pop() || decodedPath
       : repo;
     const label = mdLabel || fallbackLabel;
-    const projectId = repoToProjectId.get(repo.toLowerCase());
     const fileKind = getCFileKind(decodedPath);
     const lineRange = parseGithubLineHash(hash);
     const { summary, symbols } = extractLineContext(body, offset, label);

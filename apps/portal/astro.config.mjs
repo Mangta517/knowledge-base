@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
-import { checkBuiltPages, prepareDevAssets } from './scripts/check-built-pages.mjs';
+import { checkBuiltPages, prepareDevAssets, serveDevIndexes } from './scripts/check-built-pages.mjs';
 
 function normalizeBase(raw = '') {
   const trimmed = raw.trim().replace(/^\/+|\/+$/g, '');
@@ -55,6 +55,7 @@ export default defineConfig({
   ...(base ? { base } : {}),
   outDir: '../../dist',
   vite: {
+    plugins: [serveDevIndexes(siteRoot)],
     build: {
       assetsInlineLimit(file) {
         if (/\.m?js$/.test(file)) {

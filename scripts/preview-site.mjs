@@ -46,6 +46,17 @@ function isWithin(root, candidate) {
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
+function hasExactCase(root, file) {
+  let current = root;
+  for (const segment of path.relative(root, file).split(path.sep)) {
+    if (!fs.readdirSync(current).includes(segment)) {
+      return false;
+    }
+    current = path.join(current, segment);
+  }
+  return true;
+}
+
 function sanitizeQuerySuffix(rawSuffix = '') {
   if (!rawSuffix) return '';
   // Encode any non-ASCII or space/quote characters so Node HTTP header serialization never throws ERR_INVALID_CHAR
@@ -83,16 +94,15 @@ export function resolveFile(distDir, pathname) {
     if (!isWithin(distDir, file) || !fs.existsSync(file)) {
       continue;
     }
-    let stat;
+    let filePath;
     try {
-      stat = fs.statSync(file);
+      if (!fs.statSync(file).isFile() || !hasExactCase(distDir, file)) {
+        continue;
+      }
+      filePath = fs.realpathSync(file);
     } catch {
       continue;
     }
-    if (!stat.isFile()) {
-      continue;
-    }
-    const filePath = fs.realpathSync(file);
     if (isWithin(realDist, filePath)) {
       const relFromDist = path.relative(realDist, file === indexPath ? path.dirname(filePath) : filePath);
       const canonicalRel = relFromDist.split(path.sep).filter(Boolean).join('/');

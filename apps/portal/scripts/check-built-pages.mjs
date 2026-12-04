@@ -3,7 +3,39 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse } from 'parse5';
+import { PUBLIC_INDEX_FILES } from '../../../scripts/build-site.mjs';
 import { copyAssets, OUT_ASSETS_DIR, OUT_DOCS_DIR, splitFrontmatter, WIKI_ASSETS_DIR } from './prepare-content.mjs';
+
+export function serveDevIndexes(siteRoot) {
+  const files = new Map(PUBLIC_INDEX_FILES.map((file) => [new URL(file, siteRoot).pathname, file]));
+  const repoRoot = new URL('../../../', import.meta.url);
+  return {
+    name: 'kb-dev-indexes',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        const file = files.get((request.originalUrl || request.url)?.split('?')[0]);
+        if (!file || !['GET', 'HEAD'].includes(request.method)) {
+          next();
+          return;
+        }
+        fs.readFile(new URL(file, repoRoot), (error, bytes) => {
+          if (error) {
+            next(error);
+            return;
+          }
+          let type = 'text/plain';
+          if (file.endsWith('.json')) {
+            type = 'application/json';
+          }
+          response.setHeader('Content-Type', `${type}; charset=utf-8`);
+          response.setHeader('Content-Length', bytes.length);
+          response.end(bytes);
+        });
+      });
+    },
+  };
+}
 
 const assetAttributes = {
   a: ['href'], area: ['href'], img: ['src'], source: ['src'], audio: ['src'],

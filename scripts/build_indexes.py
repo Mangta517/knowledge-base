@@ -24,7 +24,7 @@ INLINE_MARKUP = re.compile(
     r'''(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[ \t]*\)'''
 )
 TABLE_SEPARATOR = re.compile(r"\|?\s*:?-+:?(?:\s*\|\s*:?-+:?)*\s*\|?")
-REFERENCE_LABEL = re.compile(r"\[(?:\\.|[^\\\[\]])+]:[ \t]*(?:\n[ \t>]*)?", re.S)
+REFERENCE_LABEL = re.compile(r"(?P<label>\[(?:\\.|[^\\\[\]])+]):[ \t]*(?:\n[ \t>]*)?", re.S)
 LABEL_ESCAPE = re.compile(r"([\\\[\]])")
 
 
@@ -286,6 +286,52 @@ def corpus_body(note, notes):
     return rebase_corpus_assets(note, body)
 
 
+def reference_uses(tokens, offset=0):
+    for token in tokens:
+        if "reference_suffix" in token.meta:
+            yield (
+                offset + token.meta["reference_suffix"],
+                offset + token.meta["reference_span"][1],
+                token.meta["label"],
+            )
+        if "image_label_start" in token.meta:
+            yield from reference_uses(token.children, offset + token.meta["image_label_start"])
+
+
+def scope_corpus_references(body, namespace):
+    env = {"resource_destinations": True}
+    tokens = MARKDOWN.parse(body, env)
+    definitions = env.get("references", {})
+    if not definitions:
+        return body
+
+    labels = {label: f"[{namespace}-{index}]" for index, label in enumerate(definitions, start=1)}
+    lines = body.split("\n")
+    offsets = line_offsets(lines)
+    edits = []
+    references = [*definitions.items(), *((ref["label"], ref) for ref in env.get("duplicate_refs", []))]
+    for label, definition in references:
+        first, last = definition["map"]
+        match = REFERENCE_LABEL.search(body, offsets[first], offsets[last])
+        if match:
+            edits.append((*match.span("label"), labels[label]))
+
+    for token in tokens:
+        if token.type != "inline":
+            continue
+        positions = None
+        for first, last, label in reference_uses(token.children):
+            if positions is None:
+                positions = inline_source_positions(token, lines, offsets)
+            start = positions[first - 1] + 1
+            end = positions[last - 1] + 1
+            edits.append((start, end, labels[label]))
+
+    for start, end, replacement in sorted(edits, reverse=True):
+        body = body[:start] + replacement + body[end:]
+    return body
+
+
 def build_text(notes):
     index = ["# 知识库索引", "", "源自公开 GitHub 项目的工程档案与跨项目技术笔记。"]
     llms = [
@@ -293,6 +339,11 @@ def build_text(notes):
         "- [知识库全文](./llms-full.txt)", "- [结构化目录](./data/catalog.json)",
     ]
     full = ["# Mangta 的公开项目知识库 · 全文合集"]
+    # Leave unresolved reference syntax in the input unresolved.
+    prefix = "kb-ref-"
+    content = "\n".join(note.body + note.meta["title"] for note in notes.values()).casefold()
+    while prefix in content:
+        prefix = "k" + prefix
     optional = []
     for kind, (_, label) in SECTIONS.items():
         group = [note for note in notes.values() if note.meta["type"] == kind]
@@ -307,7 +358,7 @@ def build_text(notes):
                 summary += " · 关联项目：" + "、".join(meta["related_projects"])
             full.extend([
                 "", "---", "", f"# {meta['title']}", "", f"来源：{note.path.as_posix()}",
-                summary, "", corpus_body(note, notes),
+                summary, "", scope_corpus_references(corpus_body(note, notes), prefix + meta["id"]),
             ])
         links = []
         for note in group:
