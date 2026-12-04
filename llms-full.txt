@@ -36,6 +36,34 @@
 
 时钟和复用入口见 [主引导 CubeMX](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/stm32f407vet6.ioc)、[LED APP 接线](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/CAN_RECEIVE.md)、[F103 CAN 配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/CAN_README.md)。
 
+从 LED APP 的 `main` 跟到 `int_can_init`，可以看到报文怎样进入 FIFO0。接着跟 `app_update_save_image`，可以看到哪一步才允许提交镜像。[查看 CAN 接收、W25Q16 分页写入与状态提交](./topics/embedded/peripheral-bus-and-storage-drivers/)。
+
+## 逐项外设配置流程
+
+### 先选正在运行的固件
+
+同一块 F407 在主引导、恢复程序和 LED APP 中使用不同的中断及接收方式。调试时先核对链接地址和实际进入的 `main`，再按下表找外设初始化。
+
+| 固件目标 | 上电后的配置与第一笔业务 |
+| --- | --- |
+| F407 主引导 `stm32f407vet6` | 先设时钟，再开 GPIO、DMA、USART1、I2C1、SPI1。`App_bootloader_check_update` 先读 EEPROM，再由 `App_bootloader_check_default` 延时 3000 ms 供按键请求进入，随后判断搬运及跳转。串口已配 RX DMA，但主引导正常入口不启动恢复接收。[实际调用顺序](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/main.c#L97-L135) |
+| F407 恢复 `stm32f407vet6reset` | 同样初始化五项接口。主循环进入 `App_bootloader_work`，先用串口识别长度命令，再擦 APP 区、启动循环 DMA、消费数据并写片内 Flash。工程保留的外部 Flash 和 EEPROM 上电读写示例处于注释中。[恢复入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/Core/Src/main.c#L102-L147) · [恢复状态机](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/application/app_reset.c) |
+| F407 LED 接收 APP | 初始化 GPIO、USART1、CAN1、SPI1、CRC、I2C1；启动 CAN 过滤器和串口空闲中断。串口收到命令后进入 CAN 更新流程，先在 RAM 收 BIN，CRC 正确后暂存 W25Q16、记录元数据，最后回读 EEPROM 状态。[APP 入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/main.c#L105-L128) · [接收与提交](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c) |
+| F103 CAN 发送端 | 初始化 GPIO、DMA、CAN、USART1、CRC，打开 CAN 后等待标准 ID 0 的 `hyf` 数据帧。默认从本机片内 Flash 读已装载的镜像，组帧发送，末帧单独发送 CRC；仓内另有串口装载逻辑。[发送端入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/main.c#L93-L115) · [CAN 发送与 CRC](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/appliaction/app_update.c) |
+| F407 Blink 样本 | 使用 HSI 16 MHz，直接开 GPIOE 时钟、设 `PE5` 推挽输出，`SysTick_Config(SystemCoreClock / 1000)` 建毫秒计时，每 500 ms 翻转一次。可据此观察跳转后是否跑进替换镜像。[完整寄存器入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led_blink/Core/Src/main.c) |
+
+### 各外设怎样接到更新链
+
+| 外设 | 项目实际怎样配 | 运行时看哪里 |
+| --- | --- | --- |
+| RCC、GPIO、EXTI 与指示灯 | 主引导、恢复和 LED APP 的 F407 主频 168 MHz，F103 为 72 MHz。F407 主引导把 `PE0/KEY1` 配成上拉、下降沿 EXTI0，`PE1/KEY0` 配为普通输入。`PE5/PE6` 为低有效 LED。 | KEY1 回调登记 `BOOT_RESET`，EEPROM 状态交接保留已登记的按键请求。恢复入口点亮 PE6，LED APP 空闲时交替指示。[按键配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/gpio.c#L55-L88) · [中断与状态交接](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c#L159-L199) |
+| USART1、RX DMA 和空闲检测 | F407 的 `PA9/PA10` 配 115200、8N1；恢复目标将 RX 句柄接到 `DMA2 Stream2 Channel4`，外设到内存、字节宽度、内存自增、循环模式。F103 的串口 RX 则配置 `DMA1 Channel5`。 | 恢复程序收到合法命令后才调用 `HAL_UART_Receive_DMA`。半满、全满和 NDTR 共同确定环中新增的数据；F407 LED APP 用 `HAL_UARTEx_ReceiveToIdle_IT` 收短命令。分别看 DMA 剩余计数与 UART 空闲回调。[F407 接收通道](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/Core/Src/usart.c) · [环形接收](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/interface/int_bootloader.c) · [F103 通道](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/usart.c) |
+| bxCAN 收发器接口 | LED APP 用 `PB8/PB9`，42 MHz 外设时钟除以 42；F103 用 `PA11/PA12`，36 MHz 除以 36。两端均为正常模式、每位 5 TQ，得到 200 kbit/s。F407 把过滤器组 0 的掩码置零，收进 FIFO0。 | CAN 启动后查 FIFO 填充量，再看帧头。上位短命令、对端请求和数据的判定分属各自阶段。[查看接收端的过滤器与业务筛选](./topics/embedded/peripheral-bus-and-storage-drivers/)。[F103 位时序](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/can.c) · [F407 过滤器](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_can.c) |
+| CRC 单元 | 两端使能片内 CRC，对 BIN 的完整 32 位字计算。尾部不足 4 B 时发送端在 RAM 拼成补零尾字，接收端在对齐的 RAM 缓冲末端补零。 | 比较双方对相同有效长度算出的 32 位结果；补零只服务计算，写镜像和登记长度仍用 BIN 实际字节数。[发送端](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/appliaction/app_update.c#L62-L82) · [接收端](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c#L113-L128) |
+| 硬件 I2C1、24C02 | `PB6/PB7`、7 位地址 `0x50`、单字节片内偏移。主引导与恢复配置 400 kHz，LED APP 配置 100 kHz。此驱动按 **8 B 页**切分写入，每页后固定等待 10 ms。 | LED APP 在 `0x10` 写更新状态和两个标记字节并回读；主引导复位后从同一位置读取。该项目的页长、等待方式与手表 BL24C02 不同。[主引导配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/i2c.c) · [LED APP 配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/i2c.c) · [容量与页长](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_eeprom.h) · [EEPROM 读写](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_eeprom.c) |
+| SPI1、W25Q16 | `PB3/4/5` 分别接时钟、MISO、MOSI，`PB0` 软件控制低有效 CS，SPI 主机模式 0、8 位。暂存流程按 4 KiB 擦扇区，发写使能，按 256 B 页编程，拉高 CS 后读忙位。 | LED APP 把正文存入 `0x1000` 起的区域；主引导读取起点、长度及向量，预检通过后才进入搬运。[SPI 及片选](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/spi.c) · [暂存器件驱动](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.c) |
+| 片内 Flash、向量表与 SysTick | 主引导从 APP 首扇区 2 开始，以镜像末地址确定擦除范围，分块取 W25Q16 数据、按半字编程再上锁。恢复目标接收串口字节后写同一 APP 分区。 | 跳转前核对 MSP 和复位入口，停 SysTick、处理 NVIC，再切换 VTOR 和栈。把“已写完”与“已运行 APP”分别观察。[扇区擦写](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c#L59-L157) · [跳转收尾](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_bootloader.c) |
+
 ## 架构与执行机制
 
 | F407 区域 | 字节区间，左闭右开 | 扇区 | 容量 | `VTOR` 相对 Flash 基址 |
@@ -46,7 +74,7 @@
 
 APP 扇区 2、3 各 16 KiB，4 为 64 KiB，5–7 各 128 KiB。主引导按最后一个镜像字节定位终止扇区，擦除从扇区 2 开始的连续区间。串口恢复按同一 APP 分区部署，恢复入口留在扇区 1。两条更新路径的完成条件和擦除时机不同。[搬运与擦除函数](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c)
 
-主引导依次执行 `App_bootloader_check_default`、`App_bootloader_check_update`、`App_bootloader_update`、`App_bootloader_jump_app`。首步等待 3000 ms，EXTI 回调可以在启动阶段登记恢复请求。USART 命令解析和 CAN 接收在 LED APP 内推进，主引导自身只在复位时消费提交标记。
+主引导先执行 `App_bootloader_check_update` 读取 EEPROM，再在 `App_bootloader_check_default` 等待 3000 ms，随后执行 `App_bootloader_update` 和 `App_bootloader_jump_app`。EXTI 回调可以在启动期间登记恢复请求。USART 命令解析和 CAN 接收由 LED APP 推进。
 
 ### EEPROM 状态交接
 
@@ -185,6 +213,34 @@ sequenceDiagram
 | 遥控 | 蜂鸣器 | `PA12` `BUZZ`；告警任务读取回包故障位 |
 
 引脚来源为 [飞控 CubeMX](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/flight_hal.ioc)、[遥控 CubeMX](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/filght_remote_hal.ioc)。机械机头、实际电机接线和桨转向需在台架与 PWM 输出对照。
+
+按 `MX_I2C1_Init → flight_task → app_flight_init → my_mpu6050_init` 可以找到外设初始化和器件配置的交接处。[查看 MPU6050 的逐项寄存器设置、14 B 首帧和零偏校准时机](./topics/embedded/sensor-display-and-actuator-drivers/)。
+
+## 逐项外设配置流程
+
+### 两端的启动与无线收发
+
+飞控端用 72 MHz 系统时钟，依次初始化 GPIO、USART3、TIM2、SPI2、I2C1，再识别射频模块、初始化气压计，最后创建任务。遥控端用 8 MHz HSI，依次初始化 GPIO、DMA、USART1、SPI2、I2C1、ADC1，再初始化射频和任务。两端均在调度器启动后由 SysTick 推进 FreeRTOS，并维护 HAL 毫秒计时。SWD 占用 PA13、PA14。[飞控 main](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/main.c#L94-L111) · [遥控 main 和时钟](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/main.c#L94-L163) · [节拍中断](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/stm32f1xx_it.c)
+
+**nRF24L01P。** 两端均把 `PB13/PB14/PB15` 配给 SPI2，`PB12` 管 CSN，`PA11` 管 CE。飞控 SPI 二级总线预分频为 4，遥控为 2。初始化先写、读回五字节 TX 地址，随后按收发角色配置 pipe 0、地址、自动应答及频道。头文件的 `CHANNEL` 实值为十进制 40，固定载荷 17 B。遥控发送后切收以取状态，飞控接收控制帧后回包。排查时先读回 SPI 寄存器，再看两边的地址、频道、载荷宽度和状态寄存器。[飞控 SPI](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/spi.c) · [遥控 SPI](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/spi.c) · [实际宏](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/nRF24L01P.h) · [射频配置与收发](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/nRF24L01P.c)
+
+### 飞控端
+
+| 外设 | 配置和数据交接 |
+| --- | --- |
+| MPU6050、硬件 I2C1 | `PB6/PB7` 设复用开漏、400 kHz，飞行任务通过 `app_flight_init` 复位、唤醒 IMU，配置 ±2 g、±2000 °/s、500 Hz。每次从 `0x3B` 连读 14 B，跳过温度两字节，输出加速度和角速度。[查看寄存器写入次序和首帧](./topics/embedded/sensor-display-and-actuator-drivers/)。[I2C 参数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/i2c.c) · [初始化与读数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/my_mpu6050.c) |
+| SPL006 气压计 | 同一 I2C1 上用地址 `0x77`。启动先读 ID 并取出厂系数，温度和压力均设 64 次/秒、16 倍过采样，配合移位后进入连续测量。飞行任务分频调用更新函数，驱动检查各自就绪位，再读 3 B 并符号扩展、补偿。[系数、模式与数据](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/spl006.c) |
+| TIM2 四路电机 PWM | `PA0–PA3` 依次使用 CH1–CH4，设置 `PSC=8、ARR=999`、PWM1 和初始比较值 0。应用绑定每个电机的定时器通道，启动输出；驱动把速度值限到 0–1000 后写 CCR。核对时按下文混控表对应通道，先看 CCR 变化。[四路配置](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/tim.c) · [启动与写 CCR](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/timer_motor.c) |
+| 状态灯、调试串口 | `PB1/PB9` 配推挽输出，LED 任务按状态调用 GPIO 置位或复位。`PB10/PB11` 复用为 USART3 TX/RX，115200、8N1；上电日志可用于确认主入口是否已运行到射频和传感器初始化前。[引脚](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Inc/main.h) · [LED 驱动](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/LED.c) · [USART3](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/usart.c) |
+
+### 遥控端
+
+| 外设 | 配置和数据交接 |
+| --- | --- |
+| 四轴摇杆、ADC1 和 DMA1 | `PA0–PA3` 配为模拟输入。ADC 扫描顺序是通道 **0、1、3、2**；DMA1 Channel1 以循环模式写四个半字。`joystick_task` 调 `Joystick_Init` 开始传输，随后 `adc_buf[0..3]` 依次解释成油门、偏航、俯仰、横滚。检查轴互换时要同时比对 ADC 的 rank 和数组下标。[ADC 序列与 DMA](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/adc.c) · [缓冲映射](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/joystick.c) |
+| SSD1306 OLED | I2C1 重映射到 `PB8/PB9`，400 kHz。显示任务启动后探测写地址 `0x78`、`0x7A`，关显、配置面板并开显。写指令用控制字节 `0x00`，图像数据用 `0x40`；可先观察地址 ACK，再看页面更新。[I2C 重映射](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/i2c.c) · [OLED 地址探测与写屏](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/oled.c) |
+| 六键输入 | 上/下在 `PC14/PC15`，左/右在 `PA6/PA7`，两顶键在 `PA15/PB11`。扫描读低电平、消抖后复读并等待松开，任务消费键值。PA15 分给按键，调试沿用双线 SWD。[引脚定义](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Inc/main.h) · [扫描函数](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/key.c) |
+| 蜂鸣器、调试串口 | `PA12` 由 GPIO 拉高鸣响、拉低关闭，告警任务读飞控回包状态来驱动它。`PA9/PA10` 分配给 USART1，115200、8N1，用于遥控端调试输出。[蜂鸣器](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/interface/buzz.c) · [任务入口](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/MDK-ARM/application/application_freertos_task.c) · [USART1](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_remote_hal/Core/Src/usart.c) |
 
 ## 架构与执行机制
 
@@ -330,6 +386,42 @@ flowchart LR
 
 `RTE/_01_freertos_template/RTE_Components.h` 将 `CMSIS_device_header` 指向 `stm32f10x.h`。该 RTE 头与 HAL 设备宏分别来自不同层的配置。异机补工程时同时核查器件包和 ST CMSIS 头的选择。[`RTE_Components.h`](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/RTE/_01_freertos_template/RTE_Components.h)
 
+## 逐项外设配置流程
+
+### 工程声明和历史镜像各能回答什么
+
+Keil 工程列出了 21 个 DshanMCU-F103 板级驱动；这个公开提交保存了工程文件、启动汇编和链接器输出，所引用的 `../Core/Src` 与 `../Drivers/DshanMCU-F103` 源目录缺失。下表用随仓 **map 的三个不同部分**还原配置：`Section Cross References` 给出函数依赖，`Removing Unused input sections` 记录链接裁剪，`ER_IROM1` 列出最终进入该次镜像的代码段。对象文件存在只能证明参与过构建。[Keil 板级清单](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L1336-L1444) · [链接交叉引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L32-L65) · [Flash 执行区](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L4530-L4910)
+
+**MCU 配置入口。** 历史 `main.o` 引用 `HAL_Init`、系统时钟配置、GPIO、I2C1、ADC1、SPI1、USB PCD、TIM1/2/3 及 USART1 的 `MX_*_Init`，还有内核初始化、`MX_FREERTOS_Init` 和内核启动。USB 可确认初始化到设备控制器层，公开材料没有提供 USB 应用类的枚举记录。HAL 时基另有 `HAL_InitTick → HAL_TIM_Base_Start_IT`，TIM4 中断接到 HAL 定时器处理，板级计时也引用 `htim4`。工程列入 DMA、Flash、电源和 RCC 的 HAL 库；具体业务 DMA 通道应从该业务的配置证据确定。[主入口引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L32-L45) · [HAL 时基](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L119-L139) · [工程源文件](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L391-L760)
+
+### 历史镜像保留的 12 个板级驱动
+
+| 外设／驱动 | 从配置到使用能追到哪里 |
+| --- | --- |
+| LCD 接口、OLED（两项） | `MX_FREERTOS_Init` 引用 `LCD_Init`、清屏和字符串输出。此构建的 LCD 包装函数转调 `OLED_Init`；OLED 有设置位置、写命令、更新 framebuffer 等接口，写命令最终引用 `HAL_I2C_Master_Transmit`。可据此确认显示走 OLED 的 I2C 路径。[OLED 和 LCD 包装层](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1504-L1531) · [LCD 转调](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1621-L1633) |
+| MPU6050 | 初始化引用写寄存器、队列和事件组，镜像同时保留 `MPU6050_ReadData`、解析、回调和任务。检查顺序可从初始化、数据就绪回调、任务读取一路追到队列；具体量程、引脚仍需要该版 C 定义。[初始化与任务依赖](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1532-L1571) |
+| 普通 LED、彩色 LED（两项） | 普通 LED 保留 `Led_Init / Led_Control / Led_Test`。彩色 LED 保留 `ColorLED_Test / ColorLED_Set`，设置函数调用停止 PWM、配置通道、启动 PWM。调色与普通输出分别有不同入口。[两类灯的任务引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L50-L66) · [彩灯 PWM](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1678-L1696) |
+| DHT11 | `DHT11_Init`、引脚读写及 `DHT11_Read` 均进入镜像，驱动引用 GPIO 输入输出、毫秒和微秒延时。定位采样从主机拉线、切到读电平，再到定时读位。[传感器驱动与链接段](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+| 无源蜂鸣器 | `PlayMusic` 引用 `PassiveBuzzer_Init`，音符解析引用 `PassiveBuzzer_Set_Freq_Duty`。初始化依赖 GPIO、定时器基准和 PWM 通道，音乐层通过频率及占空比控制输出。[音乐入口](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L22-L26) · [蜂鸣器和定时器](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1660-L1678) |
+| 红外接收、旋转编码器、IRQ 分发（三项） | RTOS 初始化引用 `IRReceiver_Init` 和 `RotaryEncoder_Init`，分别创建接收队列和静态编码器队列。`driver_irq` 提供 HAL EXTI 回调，交叉引用可见它分发到编码器与 MPU 的回调。红外部分可确认接收初始化和队列，具体 GPIO 极性、协议时序待源文件核对。[初始化引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L49-L57) · [IRQ 与编码器对象](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+| 板级计时、UART 输出（两项） | `driver_timer` 提供 `mdelay / udelay / system_get_ns`，可追到 HAL tick 和 `htim4`。`driver_uart` 的 `fputc` 转调 `HAL_UART_Transmit`，主入口有 USART1 初始化依赖。[板级计时](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1572-L1575) · [链接符号和调用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+
+### 另外 9 个驱动的配置线索
+
+以下对象列在工程内，map 提供其函数依赖，但在该次 `ER_IROM1` 中未找到这些对象的独立 Code 段。表中给出可从对象追到的操作；若要填该板实际引脚、频率或验证波形，需要补回与工程匹配的驱动源码。[板级文件分组](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L1336-L1444) · [对象引用、裁剪和最终内存分配](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map)
+
+| 外设 | 该工程对象暴露的操作 |
+| --- | --- |
+| DS18B20 | 初始化释放单总线，起始事务调用引脚释放、微秒延时和引脚读；测试函数另引用 ROM 及温度读取。 |
+| 有源蜂鸣器 | 初始化 GPIO，再用 `HAL_GPIO_WritePin` 控制通断；对象还使用毫秒延时。 |
+| 红外发送 | 配定时器基准和 PWM 通道，启动／停止载波，借助延时安排发送间隔。 |
+| 光敏传感器 | ADC 校准后，读函数启动转换、轮询完成、读取 ADC 值。 |
+| 红外避障 | 驱动读取 GPIO 电平；遮挡对应的极性和接线引脚未从 map 判定。 |
+| SR04 超声波 | GPIO 写触发信号，使用微秒延时、读回波电平并调用 `system_get_ns` 计时。 |
+| W25Q64 SPI Flash | 驱动依赖 GPIO 片选、SPI 发送／接收／收发及延时；SPI1 初始化另可在主入口找到。 |
+| 电机 | GPIO 初始化和写引脚配合 PWM 通道配置、启动和停止；该次镜像无此驱动独立代码段。 |
+| 按键 | GPIO 初始化并读电平。能够确认对象的输入路径，无法据此填出按键接在哪一脚或消抖时间。 |
+
 ## 架构与执行机制
 
 | 配置项 | 固定工程声明 |
@@ -439,6 +531,30 @@ C 运行时保留区与 FreeRTOS `heap_4` 的分配区域由不同定义决定�
 | W25Q128 | `SPI1` `PB3`–`PB5`，`PG6` CS | BSP 提供字库路径，`0x4E6000` 为中文资源起点 |
 
 固定配置入口 [ETH 引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.h)、[PHY 识别和协商](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c)、[触摸引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.h)、[SRAM 映射](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/sdram/bsp_sdram.h)。
+
+网口上电时可沿 [LAN8720A 配置流程](./topics/embedded/peripheral-bus-and-storage-drivers/)核对参考时钟、PHY ID、软件复位和 MAC 启动。画板沿 [Goodix 触摸配置流程](./topics/embedded/sensor-display-and-actuator-drivers/)核对 INT 选址、产品标识、坐标读取及就绪位清除。
+
+## 逐项外设配置流程
+
+### 上电、存储总线与显示
+
+本工程的 `.ioc` 只列出了少量系统资源；运行配置还分布在 BSP 中。`main` 执行 `HAL_Init → SystemClock_Config → MX_GPIO_Init → MX_USART1_UART_Init` 后，依次初始化 LED、外部 SRAM、LCD、画板、触摸，再启动 FreeRTOS。网口由调度器里的启动任务初始化。[实际启动入口](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/main.c#L98-L129) · [任务入口](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/application/app_task.c)
+
+| 外设 | 配置步骤 | 应用首次使用或核对方法 |
+| --- | --- | --- |
+| RCC、SysTick、SWD | 主时钟用 25 MHz HSE 经 PLL 得到 168 MHz；SysTick 维护 HAL 毫秒计数，并在调度器启动后交给 FreeRTOS。使用 `PA13/PA14` 做 SWD。 | 启动阶段的 HAL 延时和调度器启动后的任务延时分别看两套 tick。`.ioc` 中的 LSE 引脚声明不足以证明 RTC 日历已启动。[时钟](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/main.c#L150-L197) · [节拍中断](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/stm32f4xx_it.c#L161-L172) · [CubeMX](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/lwip.ioc) |
+| USART1、CH340 与状态 LED | `PA9/PA10` 复用 AF7，USART1 配 115200、8N1，打印启动日志。RGB 用 `PF6/PF7/PF8`，独立蓝灯用 `PC3`，四路先置高熄灭再设为推挽。 | 看串口首条 `[SYS]`、启动任务的网络初始化日志。LED 任务设置 RGB 并翻转蓝灯，低电平有效。[USART1](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Core/Src/usart.c) · [LED 初始化](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/led/bsp_led.c) · [状态任务](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/application/app_task.c#L129-L155) |
+| FSMC Bank4 外部 SRAM | 开 FSMC 与 GPIOD/E/F/G 时钟并复用地址、数据与控制线。选择 NE4、16 位异步 SRAM，地址建立 0、数据建立 8，最后 `HAL_SRAM_Init`。 | CPU 从 `0x6C000000` 起按偏移读写，驱动提供分宽度读写测试。ETH DMA 的描述符另放内部可访问 SRAM。[SRAM 时序、初始化与读写](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/sdram/bsp_sdram.c) |
+| FSMC Bank3、NT35510 和背光 | LCD 另用 NE3、16 位总线，地址建立与数据建立均为 4；A0 区分 `0x68000000` 命令和 `0x68000002` 数据。配置总线后复位、写面板参数、退出休眠、开启显示、设置扫描方向，清屏后用 `PF9` 点亮背光。 | `Palette_Init` 在屏上建立画板。若 SRAM 读写正常而屏不显示，分别查 NE3 片选、命令／数据地址和背光。[寄存器映射](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.h) · [FSMC 参数](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.c#L132-L171) · [面板启动](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/lcd/bsp_nt35510_lcd.c#L1038-L1090) |
+| Goodix 触摸、EXTI | `PD7/PD3` 做软件 I2C，`PD6` 复位，`PG8` 先输出低选择地址、再切为中断输入。读取产品型号后选配置区，读取尺寸和中断触发方式。 | 触摸任务取 pending 或到时轮询；读 `0x814E` 就绪位、读点并写零清状态，随后换算到屏幕方向。[查看与手表 CST816 的逐步对照](./topics/embedded/sensor-display-and-actuator-drivers/)。[复位与中断](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.c) · [面板识别与坐标](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.c) |
+| SPI1、W25Q128 与中文字库 | 字库选择 `GBKCODE_FLASH=1`。第一次请求外部字模时才调用 `SPI_FLASH_Init`：`PB3/PB4/PB5` 为 SCK/MISO/MOSI，`PG6` 控 CS，模式 3、二分频。按区位计算偏移，从 `0x4E6000 + offset` 读取字模。 | 若英文和图形正常而中文缺字，检查第一次字模请求的片选和 Flash 读地址。SD 卡字库属于另一编译分支。[字库选择](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/font/fonts.h) · [首次初始化和地址](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/font/fonts.c#L1420-L1446) · [SPI 配置](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/flash/bsp_spi_flash.c#L35-L96) |
+| 备用软件 I2C | `myiic.c` 的 `iic_init` 开 GPIOH 时钟，`PH4/SCL` 为推挽、`PH5/SDA` 为开漏，带上拉，初始化以 STOP 释放总线。 | 在默认入口和触摸任务中均未找到该通道的设备事务。抓画板触摸请接 PD7/PD3。[备用引脚](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/IIC/myiic.h) · [位操作](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/IIC/myiic.c#L34-L61) |
+
+### MAC、PHY 与收发 DMA
+
+1. **配 MAC 和物理引脚。** `ethernetif_init` 调 `ethernet_init`，设置 RMII、MAC 地址、收发描述符和接收缓冲。`PA1` 收 PHY 的 50 MHz 参考时钟，`PA2/PC1` 负责 MDIO/MDC，其余 RMII 收发线见上方映射。ETH MSP 选择 AF11，设 ETH IRQ 优先级 6。[引脚与缓冲定义](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.h) · [ETH 和 NVIC 初始化](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.c)
+2. **识别并协商 LAN8720A。** 注册 MDIO 读写回调，扫描 PHY 地址并核对两组 ID，软件复位后启用自协商。链路任务根据 PHY 给出的速率与双工重配 MAC，启动中断收发，设置 netif 链路状态。[查看 ID、复位和链路检查步骤](./topics/embedded/peripheral-bus-and-storage-drivers/)。[PHY 驱动](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c)
+3. **让首个包进入 lwIP。** RX 完成中断释放信号量，输入线程调用 `HAL_ETH_ReadData` 并把 `pbuf` 交给 `netif->input`。发送路径将 pbuf 数据交给 TX 描述符并等待回收。可分别观察链路协商、DMA 收包和地址分配这三个结果。[收发与中断回调](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Middlewares/Iwip/arch/ethernetif.c)
 
 ## 架构与执行机制
 
@@ -571,6 +687,41 @@ MSPM0G3507 用裸机主循环消费 K230 钢珠坐标，运行平衡 PID，并�
 | PWM / 电机 GPIO | PWM 引脚 `PB17`、`PA16`、`PA26`；另有方向及循迹 GPIO | 保留的轮式电机及脉冲测试资源 |
 
 配置表使用 SysConfig 的实例名称与建议映射。部分注释写 `UART1` 或 `UART3`，应结合驱动实际引用的 `UART_*_INST` 解读。[毫秒时基](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/MSPM0/clock.c) [步进电机串口驱动](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c)
+
+在 `mian.c` 先找 `SYSCFG_DL_init`、`EMMV5_UART1_Init`，再跟 `StepperTrack_Init` 的位置回读。[查看 UART1 引脚与 FIFO 配置、上电零点和位置回执](./topics/embedded/sensor-display-and-actuator-drivers/)。
+
+## 逐项外设配置流程
+
+### 默认平衡程序实际启动的设备
+
+从 `main.syscfg` 看板级分配，从 `mian.c` 看哪些设置会被应用再次覆盖。上电依次执行 `SYSCFG_DL_init`、毫秒时基、DMA、OLED、电机串口、视觉串口、无线调参及 JY901S 配置，然后初始化轮式电机、编码器和步进跟踪。外设能收到数据、主循环解析数据、平衡控制采用数据，是三个可独立观察的阶段。[资源分配](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/main.syscfg) · [启动入口](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L319-L399)
+
+| 外设 | 配置过程 | 数据到哪里、怎样核对 |
+| --- | --- | --- |
+| 系统时钟、SysTick、软件看门狗 | SysConfig 建立时钟树，`SysTick_Init` 以 `CPUCLK_FREQ / 1000` 设 1 ms tick。中断累加 `tick_ms`、排空 JY901S FIFO，启用软件看门狗后每 500 ms 检查主循环喂狗标志。SWD 建议分配 `PA19/SWDIO、PA20/SWCLK`。 | 观察 `tick_ms` 与主循环标志。复位路径是 `NVIC_SystemReset`。[时基](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/MSPM0/clock.c) · [中断与软件看门狗](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/MSPM0/interrupt.c#L48-L70) |
+| SSD1306 OLED | 虽然文件名是 `oled_software_i2c.c`，事务实际调用 `I2C_OLED_INST` 的硬件 FIFO 和控制器。I2C0 用 `PA1/SCL、PA0/SDA`，SysConfig 选 Fast。向 7 位地址 `0x3C` 发控制字节 `0x00` 或 `0x40`，分别送命令和显示数据。 | 入口先初始化并清屏，再显示工作模式；查 I2C0 的 BUSY、错误状态和设备 ACK。[OLED 控制器传输与面板初始化](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/oled_software_i2c.c) |
+| K230 视觉串口 | MSPM0 的 UART0 用 `PA10/TX、PA11/RX`、115200、8N1。`UART0_Proto_Init` 清 FIFO、复位解析状态、使能 RX 和错误中断；ISR 只把字节写入环形缓冲。 | `UART0_Proto_Poll` 在主循环识别完整帧，之后才消费目标坐标。看 FIFO、环形队列和 `fresh` 可以分辨物理接收与协议解析。[串口和协议入口](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_uart0_proto.c) |
+| Emm_V5 电机串口 | UART1 用 `PA8/TX、PA9/RX`，115200、8N1。驱动启用 FIFO、清错误，再使能电机、清堵转、读取上电位置、设零并回读。 | 业务用 `0xFD` 位置命令，UART1 的接收由主循环轮询。分开看到位回执和 `0x36` 位置回读。[查看零点核对、重试和命令帧](./topics/embedded/sensor-display-and-actuator-drivers/)。[UART1 驱动](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c) · [上电零点](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/application/app_stepper_track.c#L102-L151) |
+| JY901S 姿态模块 | UART2 用 `PB15/TX、PB16/RX`。SysConfig 初值 115200，入口暂停串口、关 RX/TX 中断、选 16 倍过采样，重算分频为 **19200**，开 FIFO 后发送九轴模式设置。 | SysTick 每毫秒调用 `JY901S_SysTickDrain` 取硬件 FIFO；默认主循环的 `JY901S_Poll` 在 `#if 0` 中，所以看到串口字节仍不能当作当前平衡环在用的姿态。[参数覆盖](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L344-L362) · [接收缓冲](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_jy901s.c) |
+| CC2530 无线调参、UART3、DMA CH1 | `UART2_Proto_Init` 实际手工配置 **UART3** 的 `PB12/TX、PB13/RX`。按 115200 配置并等待模块组网窗口。RX 由中断服务；DMA 通道 1 以 UART3 TX 事件触发，按字节由递增的内存地址送往固定的数据寄存器。 | 调参帧由主循环和 `PIDTune` 消费。排查“能发不能收”时分别看 TX DMA 计数和 RX 中断；UART2 的 JY901S 是另一条线。[串口配置与协议](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_uart2_proto.c) · [DMA 配置](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/MSPM0/interrupt.c#L26-L45) |
+| 板载按键、状态 LED | `PA12、PA13` 在 SysConfig 配上拉输入，低电平有效。初始化结束自动武装；PA12 可重新武装并发 HOME，PA13 解除武装。主入口向 `PB8/PB9` 写高，注释约定 LED 熄灭。 | 核对按键输入、武装标志以及实际发出的停止／HOME 命令。PB8/PB9 的写值可定位到主入口，LED 的实物极性需对照板卡。[输入与初始输出](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L374-L430) |
+
+### 轮式底盘、备用传感器和测试分支
+
+| 外设或接口 | 固定提交中的配置流程和启用范围 |
+| --- | --- |
+| 双路直流电机、TIMA1 PWM | `PWMMotor_Init` 将生成的 `LOAD` 改为 1429，配置 CC0/CC1 输出，启动时两路设零。`PB17/CC0、PA16/CC1` 为 PWM，`PA21/PA23、PA7/PB14` 为方向。设置速度时按正负选择方向，再把占空比换成 CCR。正常入口会初始化这组硬件，默认平衡输出用 UART1 步进驱动。[PWM 与方向](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/pwmmotor.c) |
+| 两组正交编码器 | A 轮用 `PB0/PB1`，B 轮用 `PB21/PA30`。初始化输入、使能双边沿中断并清 pending。根据 A/B 相状态变化增减计数，上层可读取或原子取走并清零。`StallProtect_Init` 初始化轮式堵转检测状态。[编码器](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/ax_encoder.c) · [堵转检测](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/common/stall_protect.c) |
+| 八路红外循迹、CD4051 | `Track_Init` 调 `IR_CD4051_Init`，运行时重配 `PB20/PB18/PB19` 为 AD0/1/2 输出，`PB25` 为上拉输入。依次选 0–7 通道，每路稳定约 200 µs 后采样，高表示黑线；`Track_Read` 把最左路放 bit7。 |
+| 循迹引脚的实际消费者 | SysConfig 还声明 `PA28、PA31、PB24、PA2` 等八路 GPIO。现有驱动走上一行的选通读法；主入口初始化循迹应用，默认平衡分支停用了循迹控制更新。[选通与采样](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/ir_sensor/ir_sensor_cd4051.c) · [位图组装](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/track.c) · [循迹应用](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/application/app_line_follow.c) |
+| 42 步进脉冲接口、TIMG8 | `PWM_STEP_42` 的 `PA26/CCP0` 输出 STEP，`PA27` 输出 DIR，`PA15` 输出低有效 ENA。备用驱动用定时器周期控制脉冲频率、零事件统计脉冲。跟踪平衡的主配置 `STEPPER_SPIN_TEST=0`；该接口及旧云台应用与 UART1 的 Emm_V5 分开。[定时器驱动](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/stepmotor_42.c) · [引脚与模式](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/stepmotor_42.h) · [测试分支](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L107-L145) |
+| MPU6050、I2C1 | `I2C_MPU6050_INST` 在 `PB2/SCL、PB3/SDA` 配为硬件 I2C1 Fast。驱动提供写寄存器地址、读 FIFO、检查错误的组合事务。简化探测读取 WHO_AM_I、期望 `0x68`，完整驱动则软复位、唤醒并设置量程与采样；默认平衡入口没有调用这套姿态应用。[硬件 I2C](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mpu6050/mspm0_i2c.c) · [探测](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mpu6050/mpu6050_simple.c) · [完整配置](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mpu6050/my_mpu6050.c) |
+| 电磁铁、指示激光 GPIO | 电磁铁旧驱动把 `PB1` 复用为 `TIMA1 CCP1` 调占空比；当前入口将 PB1 用作编码器相线，明确禁用电磁铁。`GPIO_LASER` 分配 `PA29`，独立驱动提供开关；默认平衡入口没有调用该初始化。[电磁铁驱动](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/electromagnet.c) · [指示输出](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/laser.c) |
+| 历史串口接法 | `esp32_vision.c` 曾用 UART1，当前由 Emm_V5 占用；`bsp_k230_uart.c` 和 `bsp_uart.c` 保留其他 UART0 接口。`bsp_uart2.c` 保留 UART2 单独初始化。中断文件中 BNO08X、WIT 的 DMA 段受实例宏控制，本版 SysConfig 没有对应命名实例。[ESP32 接口](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/esp32_vision.c) · [K230 旧入口](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_k230_uart.c) · [条件中断](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/MSPM0/interrupt.c) |
+
+### K230 端的摄像头、显示、存储与串口
+
+伴随脚本也有自己的外设配置。默认 `lcd3_5` 模式下创建 `Sensor(id=2, width=1920, height=1080)`，通过 PipeLine 建立采集和显示。从 SD 卡路径 `/sdcard/yolo11n_det_320.kmodel` 读取模型，检测结果绘到 OSD。`lcd2_4` 分支采用 1280×960 的摄像头输入，脚本另有 HDMI 显示选项。串口通过 FPIOA 把板端引脚 11/12 复用为 **K230 UART2** 的 TX/RX，配 115200 与 MSPM0 的 UART0 互通。排查有画面而无坐标时，分别查看模型是否载入、脚本是否生成结果帧、MSPM0 是否收到完整帧。[板端串口和管线初始化](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/k230_ball_balance.py)
 
 ## 架构与执行机制
 
@@ -716,6 +867,37 @@ STM32F411CEU6 上同时运行 LVGL 界面、环境与运动传感器、RTC、蓝
 | 电源与按键 | `PA3` 自保持、`PA4` WAKE、`PA5` `KEY_1` | 主入口尽早拉高 `PA3` |
 
 复用和默认电平见 [CubeMX 配置](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/f411ceu6.ioc)、[引脚宏](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Inc/main.h)。三个软件 I2C 用途分别是触摸、SENSOR 和 EEPROM，抓波形时需先确认总线。
+
+[EEPROM 配置流程](./topics/embedded/peripheral-bus-and-storage-drivers/)从 `PA12/PA11` 讲到一次 28 B 校准记录如何跨页写入和回读。[显示与触摸配置流程](./topics/embedded/sensor-display-and-actuator-drivers/)从 `MX_DMA_Init`、`MX_SPI1_Init` 讲到 LVGL 收回绘图缓冲，以及 CST816 怎样给出第一个按下坐标。
+
+## 逐项外设配置流程
+
+### 从电源自保持到屏幕和按键
+
+1. **电源、系统时钟和节拍。** `main` 在 `HAL_Init` 之前先开 GPIOA 时钟，把 `PA3/POWER_EN` 的输出预置为高再切成推挽，维持板上供电。随后用 HSI 经 PLL（M=8、N=100、P=2）得到 100 MHz。SysTick 先更新 HAL 毫秒计数，调度器运行后再推进 FreeRTOS。调试接口沿用 `PA13/PA14` 的 SWD。RTC 的低速晶振在显示任务启动后单独配置。[上电入口](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/main.c#L62-L150) · [SysTick](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/stm32f4xx_it.c#L188-L203) · [CubeMX 引脚](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/f411ceu6.ioc)
+2. **ST7789、DMA 与背光。** GPIO 先给 `PB7/RST、PB8/CS、PB9/DC` 设置输出。`MX_DMA_Init` 开 DMA2 时钟和中断，`MX_SPI1_Init` 将 `PB3/PB5` 设为时钟和数据，绑定 Stream2 Channel2。`MX_TIM3_Init` 设置预分频 99、周期 300、CH3 初始比较值 0。LVGL 任务再复位面板，设 RGB565、刷黑并打开 `PB0` 背光。后续每个矩形靠 DMA 完成回调释放像素缓冲。[查看首帧窗口、字节数和回调时序](./topics/embedded/sensor-display-and-actuator-drivers/)。[定时器](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/tim.c) · [面板与背光](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L233-L350)
+3. **CST816 与两个实体按键。** `lv_port_indev_init` 用 `PB6/PB4` 上的独立软件 I2C 和 `PA15` 复位触摸，读取 ChipID 后轮询点数，映射到 240×280 坐标。实体键走另一条路径：`PA4/WAKE` 高有效，上升沿走 EXTI4，UI 还会读取按下和松开电平做消抖，再开关背光与触摸输入。`PA5/KEY_1` 低有效，消抖后处理返回操作。检查亮屏键时看 PA4 电平和 UI 状态，检查触点时看 ChipID 和点数。[触摸探测](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/touch.c#L301-L362) · [两个按键的 UI 处理](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_ui.c#L1806-L1876)
+4. **RTC 与备份寄存器。** 启动服务打开备份域访问、启动 `PC14/PC15` 的 LSE，分次观察 `LSERDY`。就绪后选择 LSE 作为 RTC 源，设置 24 小时制和 127/255 预分频。通过 `RTC_BKP_DR0` 判断是否需要写初值或已经校时；读出一次日期时间时先读时间再读日期。[LSE 请求、日历和备份标记](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/watch_rtc.c) · [时钟服务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_clock.c)
+
+### 传感器任务拿到总线以后
+
+`app_sensor_task` 初始化 `PB14/SCL、PB13/SDA`，依次尝试 MPU、气压、磁力和心率芯片，保存每项初始化结果。下面的地址都是 7 位地址。任务以 10 ms 为基本周期，各器件按自己的就绪条件返回新数据。[任务初始化与轮询](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_task.c#L131-L233) · [软件 I2C 底层](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/common/my_i2c.c)
+
+| 器件 | 配置顺序 | 第一笔有效数据怎么判断 |
+| --- | --- | --- |
+| MPU6050（`0x68`） | 读 `WHO_AM_I` 检查应答，软复位并等退出复位，唤醒后选 ±4 g、±1000 °/s，设分频 9、低通 `0x03`，打开 DATA_RDY。`PB12` 上升沿进 EXTI，回调记事件。 | 任务读中断状态和同一组原始轴数据，恢复 EEPROM 零偏或分步静止校准后向姿态模块交接。[初始化与采样](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/mpu6050.c) · [量程与分频](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/mpu6050.h) |
+| LSM303DLHC 磁力计（`0x1E`） | 连读 ID 三字节 `48 34 33`，依次给 CRA、CRB、MR 写 `0x18、0x20、0x00`，选择 75 Hz、±1.3 gauss、连续转换。 | 查状态后连读六字节，原始顺序 X/Z/Y，发布前重排成 X/Y/Z。若只有 LOCK 则读完解锁，DRDY 有效才发布。[识别、配置与换轴](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lsm303dlhc.c#L25-L90) |
+| SPL006（`0x76`） | 尝试读 ID，软复位，装载出厂补偿系数。压力、温度均配 1 Hz、16 倍过采样，打开两项移位并启用后台温压转换。 | 任务每 25 拍查一次就绪位；各自读取 24 位有符号原始值，再用系数补偿。250 ms 是检查间隔。[温压驱动](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/spl006.c) · [气压应用](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_baro.c) |
+| AHT21（`0x38`） | 上电等 40 ms 后读状态，校准位未置位时发 `BE 08 00` 再查。周期到时发 `AC 33 00` 触发测量，交回任务。 | 约 80 ms 后再读七字节；检查忙位、CRC8，再拆两个 20 位原始量。应用约 2 s 触发一轮，忙状态有 200 ms 窗口。[器件事务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/aht21.c) · [应用状态机](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_aht21.c) |
+| EM7028（`0x24`）和照明 | 初始化先关 `PB15` 照明，检查产品 ID，置待机并写入、读回 `HRS1_CTRL=0x47`。启用测量时再次确认配置，开 HRS1 后点亮 PB15。 | 等首个转换窗口，服务按至少 30 ms 取样。高、低、高三次读取用于识别跨更新边界的数据；停止时熄灯、回待机。[器件配置与读数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/em7028.c) · [心率服务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_heart.c) |
+
+### 校准存储、蓝牙和电池
+
+| 外设 | 从初始化到应用消费 |
+| --- | --- |
+| BL24C02 校准存储 | `App_IMU_Init` 初始化 EEPROM 独立的 `PA12/PA11` 软件 I2C，随后从双槽读 MPU 或磁力计记录。驱动按 16 B 页拆写、轮询 ACK，记录层再回读、校验内容和版本。[查看 28 B 记录怎样分为两笔事务](./topics/embedded/peripheral-bus-and-storage-drivers/)。[IMU 接入](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_imu.c#L270-L285) · [磁力计记录](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_mag_store.c) |
+| KT6368A 蓝牙 | `USART1` 在 `PA9/PA10` 配 115200、8N1，`PA8` 控制模块使能。启动服务挂接单字节 RX 中断，逐项查询模块名及 T4、T5，按需修改并复查。中断将字节送入环形缓冲，任务解析 AT 回复，再为业务及诊断通信服务。[串口初始化](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/usart.c) · [启动状态机与 RX 回调](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/kt6368a.c#L482-L662) |
+| ADC1 电池分压 | `PA1` 配模拟输入，ADC1 通道 1、12 位、采样 480 cycles。任务启动后立即采一次，随后约每秒启动 ADC、轮询、取值并停止。固定提交用 3300 mV 参考和两倍分压换算电池电压；调试时对照 `adc_raw`、`voltage_mv` 和 `valid`。[ADC 参数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/adc.c#L43-L69) · [采样与换算](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_battery.c) |
 
 ## 架构与执行机制
 
@@ -1051,6 +1233,135 @@ void app_netif_apply_policy(struct netif *netif, uint8_t use_dhcp)
 | 与触摸并行 | 收包或回包时连续操作画板 | 触摸响应间隔、线程高水位、RTT | 时间和内存满足产品预算 |
 
 硬件排障顺序见 [网线已连但 IPv4 不可达](./troubleshooting/ts-0003-ethernet-link-without-ip/)。系统模式取舍详见 [lwIP OS 模式](./adr/adr-0003-run-lwip-in-rtos-mode/)。
+
+---
+
+# 总线与存储驱动配置流程
+
+来源：wiki/topics/embedded/peripheral-bus-and-storage-drivers.md
+类型：topic · 路由：./topics/embedded/peripheral-bus-and-storage-drivers/ · 关联项目：bootloader、iwip、watch
+
+## 按项目查全部外设
+
+每篇项目档案的「逐项外设配置流程」从本机启动入口写到首次读数、输出或通信，并标出备用接口。
+
+| 项目档案 | 配置范围 |
+| --- | --- |
+| [F411 智能手表](./projects/watch/) | 三组软件 I2C、显示与触摸、五种传感器、校准 EEPROM、电池、蓝牙、RTC、电源和按键 |
+| [F407／F103 Bootloader](./projects/bootloader/) | 五个固件目标的 CAN、串口与 DMA、SPI Flash、I2C EEPROM、CRC、片内 Flash 和 GPIO |
+| [F103 飞控与遥控器](./projects/flight/) | 两端时钟与射频、IMU 与气压计、电机 PWM、摇杆 ADC/DMA、OLED、按键、蜂鸣器和调试串口 |
+| [F407 以太网与画板](./projects/iwip/) | RMII、PHY、ETH DMA、FSMC 显示与 SRAM、触摸、字库 Flash、串口、LED 和备用 I2C |
+| [MSPM0G3507 与 K230](./projects/mspm0g3507/) | 四路 UART、DMA、两路 I2C、PWM、编码器、八路红外、步进、GPIO 输出、相机、显示及 SD 卡 |
+| [F103 FreeRTOS 教学模板](./projects/freertos-beginer/) | Keil 声明的全部 21 个板级驱动、MCU 初始化入口及历史镜像实际保留的代码 |
+
+## 从哪一层开始读
+
+要看一次校准数据怎样保存，从手表的 `bl24c02_init` 开始。要看固件如何从 CAN 进入 Flash，打开 Bootloader 仓的 `stm32f407vet6led` 接收应用。要看网口怎样建立链路，从 lwIP 的 `ethernetif_init` 跟到板级 ETH 和 PHY。下面按这三个工程实际执行的顺序展开。
+
+## 手表如何跨页保存校准记录
+
+1. **先找对 GPIO。** 手表把 EEPROM 的 SCL 接在 `PA12`，SDA 接在 `PA11`。`bl24c02_init` 选择 `MY_I2C_BUS_EEPROM`，进入 `my_i2c_init` 打开 GPIOA 时钟，SCL 配开漏上拉，SDA 随收发阶段切换方向。初始化最后释放两根线。传感器在另一对引脚，触摸还使用自己的位操作函数。[引脚定义](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Inc/main.h#L88-L103) · [总线选择与初始化](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/common/my_i2c.c#L141-L177) · [驱动入口](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/bl24c02.c#L26-L43)
+2. **认清地址的两层含义。** `BL24C02_ADDR=0x50` 是器件的 7 位地址，校准记录的 `0x60` 则是片内字节偏移。以读 `0x60` 为例，总线先发 START、`0xA0`、`0x60`，再发重复 START、`0xA1`。主机对中间字节回 ACK，最后一字节回 NACK，然后 STOP。逻辑分析仪用 7 位显示时，两段都会标成设备 `0x50`。[器件常量](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/bl24c02.h#L11-L13) · [组合读事务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/common/my_i2c.c#L374-L422)
+3. **写入时按页拆开。** 这个驱动按 256 B 容量、16 B 页计算。工程保存一条 28 B 的 MPU 记录时，若目标槽从 `0x60` 开始，第一笔写 `0x60–0x6F` 的 16 B，第二笔从 `0x70` 写余下 12 B。每段 STOP 后，驱动反复发器件写地址探测 ACK，每次失败让出约 1 ms，等待窗口为 10 ms。收到 ACK 才推进地址和数据指针。[记录与槽布局](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_imu_store.c) · [分页和就绪轮询](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/bl24c02.c#L71-L112)
+4. **应用层读回才确认保存。** `app_imu_store.c` 选目标槽，写完后原址读回，先比较记录字节，再解码校验。定位保存失败时，先看 `bl24c02_get_error` 记录的错误和地址，再区分页写 NACK、等待超时、读回内容不一致。这里的 16 B 是本项目驱动采用的页长。[写入和读回判定](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_imu_store.c#L171-L205)
+
+## F407 如何从 CAN 收到一块数据
+
+1. **在接收端配 CAN1。** `stm32f407vet6led/Core/Src/main.c` 先调 `MX_CAN1_Init`，随后才调 `int_can_init`。前者把 `PB8/PB9` 配为 `AF9` 的 RX/TX，控制器用正常模式。CAN 外设时钟为 42 MHz，预分频 42，一个位为同步段 1 TQ、BS1 2 TQ、BS2 2 TQ，所以位速率为 `42 MHz ÷ 42 ÷ 5 = 200 kbit/s`。[接收应用入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/main.c#L103-L127) · [位时序及引脚](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/can.c#L40-L84)
+2. **让帧真正进入 FIFO。** `int_can_init` 选过滤器组 0、32 位掩码模式，把 ID 和掩码都置零，目标设为 `FIFO0`，启用过滤器，再调 `HAL_CAN_Start`。这个配置会放行所有 ID。运行时由 `int_can_receive_msg` 查询 FIFO 填充量，有数据就取一帧。[过滤器、启动和轮询](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_can.c#L4-L59)
+3. **确认这一帧是否被业务接收。** 更新状态机处在接收阶段时，只累计标准 ID `1` 的数据帧，要求 DLC 为 1–8 且剩余缓冲够用。排查“总线上有帧但进度不动”，依次看 FIFO0 填充量、取出的帧头、`can_rx_len`。若 1000 ms 静默窗口已到，函数先切阶段，本轮不再取 FIFO。[Bootloader 项目档案](./projects/bootloader/)给出了发送端和完整更新流程。[接收阶段判断](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c#L73-L110)
+
+## F407 如何把接收结果写进 W25Q16
+
+接收时，BIN 先保存在 RAM。CRC 通过后应用将正文和元数据写入 W25Q16，最后在 EEPROM 登记更新状态，主引导在下次启动时读取该状态。
+
+```mermaid
+flowchart LR
+    A["FIFO0 取帧"] --> B["RAM 拼出 BIN"]
+    B --> C{"CRC 匹配"}
+    C -->|是| D["W25Q16 擦扇区并分页写正文"]
+    D --> E["W25Q16 写起点和长度"]
+    E --> F["EEPROM 写更新状态并读回"]
+    C -->|否| G["本次更新报错"]
+```
+
+1. **配 SPI 并单独控制片选。** 同一个 LED APP 使用 SPI1 主机、双线、8 位、MSB 先行、模式 0、二分频和软件 NSS。`PB3/PB4/PB5` 分别走 SCK/MISO/MOSI，驱动用 `PB0` 拉低选中、拉高结束命令。需要识别器件时，驱动另有 `int_w25q16_read_id`，它发送 `0x9F` 并读回厂商与器件 ID。[SPI 配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/spi.c#L40-L85) · [片选和读 ID](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.c#L7-L62)
+2. **先擦扇区，再逐页编程。** 擦除和页编程前各自发送 `0x06` 写使能。擦除用 `0x20` 加 24 位地址，粒度 4 KiB。编程用 `0x02` 加地址和数据，单笔只发到当前 256 B 页尾。拉高 CS 后内部操作才开始，驱动用 `0x05` 读状态寄存器 1，等待 BUSY 位清零，再访问下一页。[命令定义](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.h#L9-L25) · [忙状态与超时](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.c#L64-L105) · [分页与擦除](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.c#L151-L231)
+3. **最后提交镜像的位置与长度。** CRC 检查通过后，应用先擦旧元数据所在扇区及正文所占扇区，从 `0x1000` 写正文，成功后在地址 `0` 写 8 B 小端元数据（起点和实际长度），最后才写 EEPROM 更新状态并回读。若抓到正文的最后一次 SPI 写入，还要继续查看元数据和 EEPROM 回读结果，才能判断应用有没有提交这次更新。[保存与提交的调用顺序](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c#L131-L189)
+
+## F407 如何识别 LAN8720A 并启用链路
+
+1. **让 MAC 具备收发条件。** `ethernet_init` 等待 50 ms，把 MAC 地址、RMII 模式、收发 DMA 描述符和接收缓冲长度交给 `HAL_ETH_Init`。MSP 回调打开 ETH 和相关 GPIO 时钟，选择 `AF11` 并启用 ETH 中断。按板级设计，`PA1` 输入 PHY 的 50 MHz 参考时钟，`PA2/PC1` 为 MDIO/MDC。描述符需在 ETH DMA 可达的 SRAM。[MAC 与引脚初始化](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet.c#L30-L85)
+2. **通过 MDIO 找到实际地址。** `ethernetif_init` 注册 PHY 的读写和计时函数，调用 `eth_chip_init` 扫描地址。读到匹配的 `PHYID1`、屏蔽修订号后匹配的 `PHYID2` 才记下地址。接着写 BCR 软件复位位，轮询到该位清零，再启动自协商。如果扫描失败，应先查 MDIO 管理事务和 PHY 时钟。[调用顺序](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Middlewares/Iwip/arch/ethernetif.c#L182-L221) · [地址扫描与复位](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c#L65-L126)
+3. **按协商结果启用数据通路。** 链路服务读两次 BSR，以第二次判断当前链路，再取速率和双工模式。链路建立时配置 MAC，`HAL_ETH_Start_IT` 成功后才设置 `netif` 链路已连接。如果能读到 PHY ID 却没有 IP，下一测点是协商结果、MAC 启动和输入线程，再看 [链路与 IP 地址获取](./topics/networking/ethernet-link-and-ip/)。[PHY 状态解码](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/ETHERNET/ethernet_chip.c#L253-L316) · [MAC 启动与链路更新](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Middlewares/Iwip/arch/ethernetif.c#L259-L313)
+
+以上步骤按各项目公开提交核对。文中的引脚电平、帧和状态位是可以在板上核对的测点；总线波形及耗时需要在对应硬件上采集。显示、触摸和串口电机的配置见 [传感、显示与执行器驱动配置流程](./topics/embedded/sensor-display-and-actuator-drivers/)。
+
+---
+
+# 传感、显示与执行器驱动配置流程
+
+来源：wiki/topics/embedded/sensor-display-and-actuator-drivers.md
+类型：topic · 路由：./topics/embedded/sensor-display-and-actuator-drivers/ · 关联项目：flight、iwip、mspm0g3507、watch
+
+## 按板卡查看其他器件
+
+六篇项目档案都设有「逐项外设配置流程」。按正在调试的板卡进入：[F411 手表](./projects/watch/)、[F103 飞控与遥控器](./projects/flight/)、[MSPM0 与 K230](./projects/mspm0g3507/)、[F407 画板与网口](./projects/iwip/)、[F407/F103 更新与恢复](./projects/bootloader/)、[F103 FreeRTOS 教学模板](./projects/freertos-beginer/)。
+
+## F103 的 MPU6050 怎样产生第一组样本
+
+1. **先使能 MCU 侧的硬件 I2C。** `flight_hal` 的 `main` 在启动调度器前调用 `MX_I2C1_Init`。工程选择 400 kHz、7 位寻址和占空比设置 `I2C_DUTYCYCLE_2`，MSP 回调打开 GPIOB、I2C1 时钟，将 `PB6` 配为 SCL、`PB7` 配为 SDA，均为复用开漏。传感器地址为 `0x68`，项目头文件另以 `0xD0/0xD1` 表示写／读地址字节。[工程入口](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/main.c#L94-L111) · [I2C 配置](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/Core/Src/i2c.c#L40-L80) · [驱动地址定义](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/my_mpu6050.h#L12-L19)
+2. **再由任务配置器件。** `flight_task → app_flight_init → my_mpu6050_init`。驱动先向 `PWR_MGMT_1` 写 `0x80`，等待读回 `0x40`，再写 `0x00` 唤醒。随后按下表写寄存器。这里的复位轮询没有总超时，如果启动停在这里，最先看 `0x6B` 的返回值及对应 I2C 应答。[任务入口](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/application/application_freertos_task.c#L102-L125) · [应用初始化](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/application/application_flight.c#L120-L135) · [寄存器写入顺序](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/my_mpu6050.c#L103-L134)
+
+| 写入顺序 | 寄存器和值 | 本工程采用的设置 |
+| --- | --- | --- |
+| 1 | `0x1B ← 0x18`，`0x1C ← 0x00` | 陀螺仪 ±2000 °/s，加速度计 ±2 g |
+| 2 | `0x38 ← 0x00`，`0x6A ← 0x00` | 关闭器件中断，停用 FIFO 和辅助 I2C 主机 |
+| 3 | `0x19 ← 0x01`，`0x1A ← 0x01` | 设置采样分频与数字低通，驱动目标采样率为 500 Hz |
+| 4 | `0x6B ← 0x01`，`0x6C ← 0x00` | 选择 X 轴陀螺仪时钟，并启用各测量轴 |
+
+**第一帧怎样读。** `my_mpu6050_get_data` 从 `0x3B` 一次读 14 B。字节 0–5 组成三轴加速度，6–7 为温度，8–13 组成三轴角速度。函数跳过温度并扣除各轴零偏，只有整次读取成功才更新输出结构。上电配置和静止校准是两个时刻，后者由飞行任务在遥控连接边沿触发。调试时同时观察 HAL 返回值与 14 B 原始数据，便于区分读失败后的旧样本和新的静止样本。[突发读与拆帧](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/interface/my_mpu6050.c#L165-L180) · [校准触发位置](https://github.com/Mangta517/flight/blob/8b05c39baa1731cf4873d2caaa0db34a61b63e2c/flight_hal/MDK-ARM/application/application_freertos_task.c#L102-L129)
+
+## F411 的 ST7789 怎样完成第一次刷屏
+
+1. **先让 SPI 和 DMA 能工作。** `main` 依次做时钟、GPIO、DMA、SPI1、TIM3 初始化。SPI1 选单线主机、8 位、MSB 先行、空闲高、第二边沿采样（模式 3），二分频。`PB3/PB5` 配为 `AF5` 的 SCK/MOSI。TX 挂 `DMA2_Stream2 / Channel 2`，内存地址递增，外设地址固定，按字节搬运，正常模式，用 `__HAL_LINKDMA` 接到 `hspi1.hdmatx`。[启动顺序](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/main.c#L129-L150) · [SPI 与 DMA 参数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/spi.c#L41-L104)
+2. **让面板进入可显示状态。** LVGL 任务执行 `App_Display_Init → lv_port_disp_init → LCD_Init`。驱动拉低 `PB8/CS`，用 `PB9/DC` 区分命令和数据，`PB7/RST` 拉低 100 ms 后释放，再等 100 ms。发 `0x11` 退出休眠并等 120 ms，设竖屏方向、用 `0x3A ← 0x05` 选 RGB565，完成其余面板配置后发 `0x29` 开显示。驱动先用阻塞方式刷黑，再启动 TIM3 CH3 背光 PWM 并设为 80%。此时背光亮只能说明走到了背光这一步。[任务侧入口](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_display.c#L28-L41) · [面板初始化](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L265-L350) · [背光启动](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L233-L254)
+3. **把第一块 LVGL 像素交给 DMA。** 面板起来后，移植层登记完成回调、两个各占十分之一屏的绘图缓冲，以及 `disp_flush`。接到矩形后，`LCD_Address_Set` 对 Y 加 20 行偏移，依次发 `0x2A` 列范围、`0x2B` 行范围、`0x2C` 开始写显存。比如刷 `(0,0)–(239,27)`，屏侧行地址为 20–47，像素数据为 `240 × 28 × 2 = 13,440 B`。该块走 DMA。若字节数超过 `0xFFFE`，驱动改走阻塞分片并主动回调完成。[几何参数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.h#L27-L29) · [窗口指令](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L88-L104) · [提交与分片](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L151-L169) · [LVGL 注册](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Middlewares/LVGL/lvgl/examples/porting/lv_port_disp_template.c#L31-L82)
+4. **确认缓冲可以复用。** DMA2 Stream2 中断进入 `HAL_DMA_IRQHandler`。本项目 HAL 的普通主机发送完成路径会先等待 SPI 的 `BSY` 清零，随后 `HAL_SPI_TxCpltCallback` 又检查一次 `BSY`、读 DR，再调用已注册的回调。移植层调用 `lv_disp_flush_ready` 并在有等待任务时通知它。生成的 DMA 初始化先设中断优先级 0，`LCD_Init` 随后改为 12，满足此处 FreeRTOS 中断通知的优先级要求。若屏能刷黑但 UI 停在第一块，沿这个回调链检查。[初始优先级](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/dma.c#L43-L48) · [中断入口](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/stm32f4xx_it.c#L258-L264) · [HAL 完成路径](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c#L2689-L2737) · [HAL 忙位判定](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c#L3617-L3640) · [LCD 回调](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L174-L186) · [LVGL 完成通知](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Middlewares/LVGL/lvgl/examples/porting/lv_port_disp_template.c#L95-L109)
+
+下图对应正常大小的矩形。`disp_flush` 返回以后，LVGL 仍需等待这块缓冲的完成通知。
+
+```mermaid
+sequenceDiagram
+    participant U as LVGL 任务
+    participant L as LCD 驱动
+    participant D as SPI1 与 DMA2
+    U->>L: disp_flush 提交矩形和缓冲地址
+    L->>D: 设置窗口并启动 DMA
+    L-->>U: 返回，缓冲仍在使用
+    D-->>L: Stream2 中断，HAL 收尾并回调
+    L-->>U: lv_disp_flush_ready，缓冲可复用
+```
+
+## 两块板的触摸怎样得到第一个坐标
+
+| 步骤 | F411 手表 · CST816 | F407 画板 · Goodix GT911 分支 |
+| --- | --- | --- |
+| 1. 配线、复位 | 软件 I2C 用 `PB6/PB4`，`PA15` 复位。`Touch_Init` 先释放总线，复位拉低 10 ms 后释放，等待 300 ms。 | 软件 I2C 用 `PD7/PD3`，`PD6` 复位，`PG8` 为 INT。先禁触摸中断，把 INT 配成输出低；RST 拉低 20 ms 后释放，等待 10 ms，INT 继续低 50 ms 后切回输入。 |
+| 2. 确认器件 | 读 `0xA7` 的 ChipID，依次探测 7 位地址 `0x15`、`0x14`，每个最多试 5 次。读成功且值不为 `0x00/0xFF` 才保存地址。随后向 `0xF9` 写零关闭自动休眠，供软件轮询。 | 复位期间 INT 低选择 7 位 `0x5D`，底层使用写地址字节 `0xBA`。从 `0x8140` 读产品标识，识别到 `911` 时选择 GT9x 配置区。默认 `UPDATE_CONFIG=0`，沿用器件配置，读取宽高、触发方式后使能 EXTI。 |
+| 3. 取第一个点 | LVGL 输入回调通过 `Touch_GetPoint` 先读 `0x02` 触点数，有效非零时从 `0x03` 连读 4 B，拼出 12 位 X/Y，本版按 `239−X`、`279−Y` 映射。无点时上报释放并保留上一坐标。 | 中断只置待处理标志，触摸任务也按 10 ms 轮询兜底。读 `0x814E`，bit 7 就绪后取低四位点数，从下一地址按每点 8 B 取数据，成功读取后向状态寄存器写零，再按触点 ID、屏幕方向和分辨率绘制。 |
+
+**在手表上查“能亮屏，点不动”。** 先看 `g_tp_chip_id` 和 `0x02` 读取是否成功，再看手指按下时的点数。驱动把无手指和事务失败都映射为零个触点，单看 LVGL 的 RELEASED 分不出故障。若能读到点但位置反向，查驱动的方向转换。[复位与探测](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/touch.c#L301-L362) · [坐标读取](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/touch.c#L376-L415) · [LVGL 输入回调](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Middlewares/LVGL/lvgl/examples/porting/lv_port_indev_template.c#L47-L69)
+
+**在画板上查“只能读到第一个点”。** 引脚和设备地址确认后，抓一笔就绪帧，查看读走坐标后有没有向 `0x814E` 写零。如果配置信息读取失败，初始化会提前返回，触摸服务要等 `initialized` 置位才处理数据。[引脚及地址](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.h#L7-L17) · [复位与 INT 时序](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/bsp_i2c_touch.c#L204-L246) · [版本与分辨率识别](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.c#L139-L187) · [寄存器与轮询间隔](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.h#L24-L32) · [初始化与清就绪位](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.c#L243-L310) · [中断和定时轮询](https://github.com/Mangta517/Iwip/blob/eb966f2289c240fd18d5b670aea3057d5f73e3f8/Drivers/BSP/touch/gt5xx.c#L362-L378)
+
+## MSPM0 的 Emm_V5 怎样建立零点并接收位置命令
+
+1. **按 SysConfig 的实例名找串口。** `mian.c` 先调 `SYSCFG_DL_init`。K230 用 `UART_0`（PA10 TX、PA11 RX），电机用 `UART_1`（PA8 TX、PA9 RX，115200 bit/s、8N1）。`EMMV5_UART1_Init` 暂停电机串口、开启 FIFO、设 RX 单条目阈值、清溢出和帧错误等标志，再使能。默认路径里，K230 由 UART0 中断往环形缓冲搬字节，电机回复由主循环侧轮询 UART1 FIFO。[引脚分配](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/main.syscfg#L203-L233) · [启动调用](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L321-L336) · [电机串口配置](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c#L47-L68) · [视觉串口接收](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_uart0_proto.c#L124-L159)
+2. **建立本次上电的零点。** `StepperTrack_Init` 先使能电机、清堵转状态，发 `0x36` 读取上电位置，最多等 100 ms，再发清零命令并回读。第一次回读失败或超出零点容差时再清零一次。第二次重试代码忽略了读函数的返回值，读超时时局部值可能保持为零。调试时应看到清零后的有效位置回帧，再判断机械零点。[初始化和重试](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/application/app_stepper_track.c#L102-L151) · [位置回包解析](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c#L239-L293)
+3. **从目标追到 TX，再追到 RX。** 默认跟踪分支将目标以毫度交给 `StepperTrack_SetTarget`。`StepperTrack_Update` 先消费回执，再做角度到脉冲的换算、限幅、死区和命令间隔判断，通过 `EMMV5_PositionSigned` 发送 `0xFD` 绝对位置命令。方向和脉冲幅值分字段，高字节先发。要确认运行结果，接着看 UART1 回复：对已知命令，驱动把 `0x02` 记为接受，`0x9F` 记为到位，`0xE2/0xEE` 记为故障。项目中发命令、驱动器应答和机构实际位移是三个可分别核对的观察点。[主循环调用](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/mian.c#L789-L819) · [目标与更新](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/application/app_stepper_track.c#L165-L238) · [下发位置命令](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/application/app_stepper_track.c#L285-L309) · [命令帧](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c#L111-L134) · [回执分类](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/emmv5.c#L294-L315)
+
+配套的总线事务和存储驱动见 [总线与存储驱动配置流程](./topics/embedded/peripheral-bus-and-storage-drivers/)。以上时序、量程和回调顺序来自各自工程的固定提交。采样周期、实际波形和机械到位情况需要结合对应实板观察。
 
 ---
 

@@ -15,6 +15,8 @@
 
 - [[embedded-stream-framing|嵌入式串流的消息边界]] · 从 DMA、UART、CAN 和蓝牙收到的传输片段，按协议定义重组成完整消息并提交状态。
 - [[ethernet-link-and-ip|从以太网链路到 IPv4 可达]] · 按 PHY 协商、MAC/DMA、netif 地址和上层协议顺序验证 MCU 以太网。
+- [[peripheral-bus-and-storage-drivers|总线与存储驱动配置流程]] · 从 F411 手表的 EEPROM、F407 更新程序的 CAN 与 SPI Flash，以及 LAN8720A 的 RMII 配置，追到第一次有效读写。
+- [[sensor-display-and-actuator-drivers|传感、显示与执行器驱动配置流程]] · 按工程入口追踪 MPU6050 首次采样、ST7789 首次刷屏、两种触摸控制器的首次触点，以及 Emm_V5 的位置回读。
 - [[sensor-feedback-pipeline|传感器反馈链路的单位与时序]] · 用采样时刻、坐标系、有效标志和控制量定义每个处理边界，使姿态、视觉和环境数据可追踪。
 - [[task-and-bus-ownership|嵌入式任务与外设所有权]] · 把共享外设限定在明确的执行上下文，用快照和事件把耗时操作与消费者分开。
 

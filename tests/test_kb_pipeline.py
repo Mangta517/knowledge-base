@@ -1113,7 +1113,14 @@ class CurrentRepositoryTests(unittest.TestCase):
             "source_anchors",
         })
         self.assertEqual(catalog["source_anchors"], anchors)
-        self.assertTrue(28 <= len(anchors) <= 40)
+        self.assertGreaterEqual(len(anchors), 28)
+        for guide_id in ("peripheral-bus-and-storage-drivers", "sensor-display-and-actuator-drivers"):
+            covered_projects = {
+                anchor["project_id"]
+                for anchor in anchors if anchor["category"] == "外设驱动"
+                for ref in anchor["related_docs"] if ref["id"] == guide_id and ref.get("section_slug")
+            }
+            self.assertEqual(covered_projects, set(published[guide_id].meta["related_projects"]), guide_id)
         self.assertEqual({anchor["project_id"] for anchor in anchors}, {
             "bootloader", "flight", "iwip", "mspm0g3507", "watch",
         })

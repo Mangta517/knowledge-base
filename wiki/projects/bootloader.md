@@ -5,7 +5,7 @@ type: "project"
 id: "bootloader"
 tags: ["stm32","bootloader","can","flash"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-04"
 draft: false
 repo: "Mangta517/bootloader"
 repo_url: "https://github.com/Mangta517/bootloader"
@@ -19,7 +19,7 @@ stars: 0
 synced_commit: "6d5aebc586133f383908581183b44e6572b7be06"
 featured: true
 tech_stack: ["STM32 HAL","Keil MDK","bxCAN","USART DMA","W25Q16","24C02"]
-related_topics: ["embedded-stream-framing"]
+related_topics: ["embedded-stream-framing","peripheral-bus-and-storage-drivers"]
 related_adrs: ["ADR-0001-stage-image-before-boot"]
 mcu: "STM32F407VET6"
 signal_flow: ["CAN 接收", "W25Q16 暂存", "EEPROM 提交", "片内 Flash 搬运", "向量校验与跳转"]
@@ -58,6 +58,34 @@ highlights:
 
 时钟和复用入口见 [主引导 CubeMX](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/stm32f407vet6.ioc)、[LED APP 接线](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/CAN_RECEIVE.md)、[F103 CAN 配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/CAN_README.md)。
 
+从 LED APP 的 `main` 跟到 `int_can_init`，可以看到报文怎样进入 FIFO0。接着跟 `app_update_save_image`，可以看到哪一步才允许提交镜像。[[peripheral-bus-and-storage-drivers|查看 CAN 接收、W25Q16 分页写入与状态提交]]。
+
+## 逐项外设配置流程
+
+### 先选正在运行的固件
+
+同一块 F407 在主引导、恢复程序和 LED APP 中使用不同的中断及接收方式。调试时先核对链接地址和实际进入的 `main`，再按下表找外设初始化。
+
+| 固件目标 | 上电后的配置与第一笔业务 |
+| --- | --- |
+| F407 主引导 `stm32f407vet6` | 先设时钟，再开 GPIO、DMA、USART1、I2C1、SPI1。`App_bootloader_check_update` 先读 EEPROM，再由 `App_bootloader_check_default` 延时 3000 ms 供按键请求进入，随后判断搬运及跳转。串口已配 RX DMA，但主引导正常入口不启动恢复接收。[实际调用顺序](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/main.c#L97-L135) |
+| F407 恢复 `stm32f407vet6reset` | 同样初始化五项接口。主循环进入 `App_bootloader_work`，先用串口识别长度命令，再擦 APP 区、启动循环 DMA、消费数据并写片内 Flash。工程保留的外部 Flash 和 EEPROM 上电读写示例处于注释中。[恢复入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/Core/Src/main.c#L102-L147) · [恢复状态机](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/application/app_reset.c) |
+| F407 LED 接收 APP | 初始化 GPIO、USART1、CAN1、SPI1、CRC、I2C1；启动 CAN 过滤器和串口空闲中断。串口收到命令后进入 CAN 更新流程，先在 RAM 收 BIN，CRC 正确后暂存 W25Q16、记录元数据，最后回读 EEPROM 状态。[APP 入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/main.c#L105-L128) · [接收与提交](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c) |
+| F103 CAN 发送端 | 初始化 GPIO、DMA、CAN、USART1、CRC，打开 CAN 后等待标准 ID 0 的 `hyf` 数据帧。默认从本机片内 Flash 读已装载的镜像，组帧发送，末帧单独发送 CRC；仓内另有串口装载逻辑。[发送端入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/main.c#L93-L115) · [CAN 发送与 CRC](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/appliaction/app_update.c) |
+| F407 Blink 样本 | 使用 HSI 16 MHz，直接开 GPIOE 时钟、设 `PE5` 推挽输出，`SysTick_Config(SystemCoreClock / 1000)` 建毫秒计时，每 500 ms 翻转一次。可据此观察跳转后是否跑进替换镜像。[完整寄存器入口](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led_blink/Core/Src/main.c) |
+
+### 各外设怎样接到更新链
+
+| 外设 | 项目实际怎样配 | 运行时看哪里 |
+| --- | --- | --- |
+| RCC、GPIO、EXTI 与指示灯 | 主引导、恢复和 LED APP 的 F407 主频 168 MHz，F103 为 72 MHz。F407 主引导把 `PE0/KEY1` 配成上拉、下降沿 EXTI0，`PE1/KEY0` 配为普通输入。`PE5/PE6` 为低有效 LED。 | KEY1 回调登记 `BOOT_RESET`，EEPROM 状态交接保留已登记的按键请求。恢复入口点亮 PE6，LED APP 空闲时交替指示。[按键配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/gpio.c#L55-L88) · [中断与状态交接](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c#L159-L199) |
+| USART1、RX DMA 和空闲检测 | F407 的 `PA9/PA10` 配 115200、8N1；恢复目标将 RX 句柄接到 `DMA2 Stream2 Channel4`，外设到内存、字节宽度、内存自增、循环模式。F103 的串口 RX 则配置 `DMA1 Channel5`。 | 恢复程序收到合法命令后才调用 `HAL_UART_Receive_DMA`。半满、全满和 NDTR 共同确定环中新增的数据；F407 LED APP 用 `HAL_UARTEx_ReceiveToIdle_IT` 收短命令。分别看 DMA 剩余计数与 UART 空闲回调。[F407 接收通道](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/Core/Src/usart.c) · [环形接收](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/interface/int_bootloader.c) · [F103 通道](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/usart.c) |
+| bxCAN 收发器接口 | LED APP 用 `PB8/PB9`，42 MHz 外设时钟除以 42；F103 用 `PA11/PA12`，36 MHz 除以 36。两端均为正常模式、每位 5 TQ，得到 200 kbit/s。F407 把过滤器组 0 的掩码置零，收进 FIFO0。 | CAN 启动后查 FIFO 填充量，再看帧头。上位短命令、对端请求和数据的判定分属各自阶段。[[peripheral-bus-and-storage-drivers|查看接收端的过滤器与业务筛选]]。[F103 位时序](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/Core/Src/can.c) · [F407 过滤器](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_can.c) |
+| CRC 单元 | 两端使能片内 CRC，对 BIN 的完整 32 位字计算。尾部不足 4 B 时发送端在 RAM 拼成补零尾字，接收端在对齐的 RAM 缓冲末端补零。 | 比较双方对相同有效长度算出的 32 位结果；补零只服务计算，写镜像和登记长度仍用 BIN 实际字节数。[发送端](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/STM32F103CAN/appliaction/app_update.c#L62-L82) · [接收端](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c#L113-L128) |
+| 硬件 I2C1、24C02 | `PB6/PB7`、7 位地址 `0x50`、单字节片内偏移。主引导与恢复配置 400 kHz，LED APP 配置 100 kHz。此驱动按 **8 B 页**切分写入，每页后固定等待 10 ms。 | LED APP 在 `0x10` 写更新状态和两个标记字节并回读；主引导复位后从同一位置读取。该项目的页长、等待方式与手表 BL24C02 不同。[主引导配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/Core/Src/i2c.c) · [LED APP 配置](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/i2c.c) · [容量与页长](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_eeprom.h) · [EEPROM 读写](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_eeprom.c) |
+| SPI1、W25Q16 | `PB3/4/5` 分别接时钟、MISO、MOSI，`PB0` 软件控制低有效 CS，SPI 主机模式 0、8 位。暂存流程按 4 KiB 擦扇区，发写使能，按 256 B 页编程，拉高 CS 后读忙位。 | LED APP 把正文存入 `0x1000` 起的区域；主引导读取起点、长度及向量，预检通过后才进入搬运。[SPI 及片选](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/Core/Src/spi.c) · [暂存器件驱动](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/interface/int_w25q16.c) |
+| 片内 Flash、向量表与 SysTick | 主引导从 APP 首扇区 2 开始，以镜像末地址确定擦除范围，分块取 W25Q16 数据、按半字编程再上锁。恢复目标接收串口字节后写同一 APP 分区。 | 跳转前核对 MSP 和复位入口，停 SysTick、处理 NVIC，再切换 VTOR 和栈。把“已写完”与“已运行 APP”分别观察。[扇区擦写](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c#L59-L157) · [跳转收尾](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/interface/int_bootloader.c) |
+
 ## 架构与执行机制
 
 | F407 区域 | 字节区间，左闭右开 | 扇区 | 容量 | `VTOR` 相对 Flash 基址 |
@@ -68,7 +96,7 @@ highlights:
 
 APP 扇区 2、3 各 16 KiB，4 为 64 KiB，5–7 各 128 KiB。主引导按最后一个镜像字节定位终止扇区，擦除从扇区 2 开始的连续区间。串口恢复按同一 APP 分区部署，恢复入口留在扇区 1。两条更新路径的完成条件和擦除时机不同。[搬运与擦除函数](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6/application/app_bootloader.c)
 
-主引导依次执行 `App_bootloader_check_default`、`App_bootloader_check_update`、`App_bootloader_update`、`App_bootloader_jump_app`。首步等待 3000 ms，EXTI 回调可以在启动阶段登记恢复请求。USART 命令解析和 CAN 接收在 LED APP 内推进，主引导自身只在复位时消费提交标记。
+主引导先执行 `App_bootloader_check_update` 读取 EEPROM，再在 `App_bootloader_check_default` 等待 3000 ms，随后执行 `App_bootloader_update` 和 `App_bootloader_jump_app`。EXTI 回调可以在启动期间登记恢复请求。USART 命令解析和 CAN 接收由 LED APP 推进。
 
 ### EEPROM 状态交接
 

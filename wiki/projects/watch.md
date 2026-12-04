@@ -5,7 +5,7 @@ type: "project"
 id: "watch"
 tags: ["stm32","freertos","lvgl","ble","dma"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-04"
 draft: false
 repo: "Mangta517/watch"
 repo_url: "https://github.com/Mangta517/watch"
@@ -19,7 +19,7 @@ stars: 0
 synced_commit: "fbd89280178acf4a51e80f919e7f96468b4967f0"
 featured: true
 tech_stack: ["STM32 HAL","FreeRTOS","LVGL","SPI DMA","KT6368A","Keil MDK"]
-related_topics: ["task-and-bus-ownership","embedded-stream-framing","sensor-feedback-pipeline"]
+related_topics: ["task-and-bus-ownership","embedded-stream-framing","sensor-feedback-pipeline","peripheral-bus-and-storage-drivers","sensor-display-and-actuator-drivers"]
 related_adrs: ["ADR-0002-assign-sensor-bus-owner"]
 mcu: "STM32F411CEU6"
 signal_flow: ["运动传感器", "SENSOR I2C", "IMU 快照", "LVGL 渲染", "SPI DMA 刷屏"]
@@ -54,6 +54,37 @@ STM32F411CEU6 上同时运行 LVGL 界面、环境与运动传感器、RTC、蓝
 | 电源与按键 | `PA3` 自保持、`PA4` WAKE、`PA5` `KEY_1` | 主入口尽早拉高 `PA3` |
 
 复用和默认电平见 [CubeMX 配置](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/f411ceu6.ioc)、[引脚宏](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Inc/main.h)。三个软件 I2C 用途分别是触摸、SENSOR 和 EEPROM，抓波形时需先确认总线。
+
+[[peripheral-bus-and-storage-drivers|EEPROM 配置流程]]从 `PA12/PA11` 讲到一次 28 B 校准记录如何跨页写入和回读。[[sensor-display-and-actuator-drivers|显示与触摸配置流程]]从 `MX_DMA_Init`、`MX_SPI1_Init` 讲到 LVGL 收回绘图缓冲，以及 CST816 怎样给出第一个按下坐标。
+
+## 逐项外设配置流程
+
+### 从电源自保持到屏幕和按键
+
+1. **电源、系统时钟和节拍。** `main` 在 `HAL_Init` 之前先开 GPIOA 时钟，把 `PA3/POWER_EN` 的输出预置为高再切成推挽，维持板上供电。随后用 HSI 经 PLL（M=8、N=100、P=2）得到 100 MHz。SysTick 先更新 HAL 毫秒计数，调度器运行后再推进 FreeRTOS。调试接口沿用 `PA13/PA14` 的 SWD。RTC 的低速晶振在显示任务启动后单独配置。[上电入口](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/main.c#L62-L150) · [SysTick](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/stm32f4xx_it.c#L188-L203) · [CubeMX 引脚](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/f411ceu6.ioc)
+2. **ST7789、DMA 与背光。** GPIO 先给 `PB7/RST、PB8/CS、PB9/DC` 设置输出。`MX_DMA_Init` 开 DMA2 时钟和中断，`MX_SPI1_Init` 将 `PB3/PB5` 设为时钟和数据，绑定 Stream2 Channel2。`MX_TIM3_Init` 设置预分频 99、周期 300、CH3 初始比较值 0。LVGL 任务再复位面板，设 RGB565、刷黑并打开 `PB0` 背光。后续每个矩形靠 DMA 完成回调释放像素缓冲。[[sensor-display-and-actuator-drivers|查看首帧窗口、字节数和回调时序]]。[定时器](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/tim.c) · [面板与背光](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lcd.c#L233-L350)
+3. **CST816 与两个实体按键。** `lv_port_indev_init` 用 `PB6/PB4` 上的独立软件 I2C 和 `PA15` 复位触摸，读取 ChipID 后轮询点数，映射到 240×280 坐标。实体键走另一条路径：`PA4/WAKE` 高有效，上升沿走 EXTI4，UI 还会读取按下和松开电平做消抖，再开关背光与触摸输入。`PA5/KEY_1` 低有效，消抖后处理返回操作。检查亮屏键时看 PA4 电平和 UI 状态，检查触点时看 ChipID 和点数。[触摸探测](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/touch.c#L301-L362) · [两个按键的 UI 处理](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_ui.c#L1806-L1876)
+4. **RTC 与备份寄存器。** 启动服务打开备份域访问、启动 `PC14/PC15` 的 LSE，分次观察 `LSERDY`。就绪后选择 LSE 作为 RTC 源，设置 24 小时制和 127/255 预分频。通过 `RTC_BKP_DR0` 判断是否需要写初值或已经校时；读出一次日期时间时先读时间再读日期。[LSE 请求、日历和备份标记](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/watch_rtc.c) · [时钟服务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_clock.c)
+
+### 传感器任务拿到总线以后
+
+`app_sensor_task` 初始化 `PB14/SCL、PB13/SDA`，依次尝试 MPU、气压、磁力和心率芯片，保存每项初始化结果。下面的地址都是 7 位地址。任务以 10 ms 为基本周期，各器件按自己的就绪条件返回新数据。[任务初始化与轮询](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_task.c#L131-L233) · [软件 I2C 底层](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/common/my_i2c.c)
+
+| 器件 | 配置顺序 | 第一笔有效数据怎么判断 |
+| --- | --- | --- |
+| MPU6050（`0x68`） | 读 `WHO_AM_I` 检查应答，软复位并等退出复位，唤醒后选 ±4 g、±1000 °/s，设分频 9、低通 `0x03`，打开 DATA_RDY。`PB12` 上升沿进 EXTI，回调记事件。 | 任务读中断状态和同一组原始轴数据，恢复 EEPROM 零偏或分步静止校准后向姿态模块交接。[初始化与采样](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/mpu6050.c) · [量程与分频](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/mpu6050.h) |
+| LSM303DLHC 磁力计（`0x1E`） | 连读 ID 三字节 `48 34 33`，依次给 CRA、CRB、MR 写 `0x18、0x20、0x00`，选择 75 Hz、±1.3 gauss、连续转换。 | 查状态后连读六字节，原始顺序 X/Z/Y，发布前重排成 X/Y/Z。若只有 LOCK 则读完解锁，DRDY 有效才发布。[识别、配置与换轴](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/lsm303dlhc.c#L25-L90) |
+| SPL006（`0x76`） | 尝试读 ID，软复位，装载出厂补偿系数。压力、温度均配 1 Hz、16 倍过采样，打开两项移位并启用后台温压转换。 | 任务每 25 拍查一次就绪位；各自读取 24 位有符号原始值，再用系数补偿。250 ms 是检查间隔。[温压驱动](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/spl006.c) · [气压应用](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_baro.c) |
+| AHT21（`0x38`） | 上电等 40 ms 后读状态，校准位未置位时发 `BE 08 00` 再查。周期到时发 `AC 33 00` 触发测量，交回任务。 | 约 80 ms 后再读七字节；检查忙位、CRC8，再拆两个 20 位原始量。应用约 2 s 触发一轮，忙状态有 200 ms 窗口。[器件事务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/aht21.c) · [应用状态机](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_aht21.c) |
+| EM7028（`0x24`）和照明 | 初始化先关 `PB15` 照明，检查产品 ID，置待机并写入、读回 `HRS1_CTRL=0x47`。启用测量时再次确认配置，开 HRS1 后点亮 PB15。 | 等首个转换窗口，服务按至少 30 ms 取样。高、低、高三次读取用于识别跨更新边界的数据；停止时熄灯、回待机。[器件配置与读数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/em7028.c) · [心率服务](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_heart.c) |
+
+### 校准存储、蓝牙和电池
+
+| 外设 | 从初始化到应用消费 |
+| --- | --- |
+| BL24C02 校准存储 | `App_IMU_Init` 初始化 EEPROM 独立的 `PA12/PA11` 软件 I2C，随后从双槽读 MPU 或磁力计记录。驱动按 16 B 页拆写、轮询 ACK，记录层再回读、校验内容和版本。[[peripheral-bus-and-storage-drivers|查看 28 B 记录怎样分为两笔事务]]。[IMU 接入](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_imu.c#L270-L285) · [磁力计记录](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_mag_store.c) |
+| KT6368A 蓝牙 | `USART1` 在 `PA9/PA10` 配 115200、8N1，`PA8` 控制模块使能。启动服务挂接单字节 RX 中断，逐项查询模块名及 T4、T5，按需修改并复查。中断将字节送入环形缓冲，任务解析 AT 回复，再为业务及诊断通信服务。[串口初始化](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/usart.c) · [启动状态机与 RX 回调](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/kt6368a.c#L482-L662) |
+| ADC1 电池分压 | `PA1` 配模拟输入，ADC1 通道 1、12 位、采样 480 cycles。任务启动后立即采一次，随后约每秒启动 ADC、轮询、取值并停止。固定提交用 3300 mV 参考和两倍分压换算电池电压；调试时对照 `adc_raw`、`voltage_mv` 和 `valid`。[ADC 参数](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/Core/Src/adc.c#L43-L69) · [采样与换算](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/application/app_battery.c) |
 
 ## 架构与执行机制
 

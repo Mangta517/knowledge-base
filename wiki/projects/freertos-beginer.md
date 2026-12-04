@@ -5,7 +5,7 @@ type: "project"
 id: "freertos-beginer"
 tags: ["stm32","freertos","cmsis-rtos2","learning"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-04"
 draft: false
 repo: "Mangta517/freertos-beginer"
 repo_url: "https://github.com/Mangta517/freertos-beginer"
@@ -47,6 +47,42 @@ highlights:
 | 引脚与时钟 | 需取得实际 `Core` 和 BSP 定义后，从初始化配置读取 |
 
 `RTE/_01_freertos_template/RTE_Components.h` 将 `CMSIS_device_header` 指向 `stm32f10x.h`。该 RTE 头与 HAL 设备宏分别来自不同层的配置。异机补工程时同时核查器件包和 ST CMSIS 头的选择。[`RTE_Components.h`](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/RTE/_01_freertos_template/RTE_Components.h)
+
+## 逐项外设配置流程
+
+### 工程声明和历史镜像各能回答什么
+
+Keil 工程列出了 21 个 DshanMCU-F103 板级驱动；这个公开提交保存了工程文件、启动汇编和链接器输出，所引用的 `../Core/Src` 与 `../Drivers/DshanMCU-F103` 源目录缺失。下表用随仓 **map 的三个不同部分**还原配置：`Section Cross References` 给出函数依赖，`Removing Unused input sections` 记录链接裁剪，`ER_IROM1` 列出最终进入该次镜像的代码段。对象文件存在只能证明参与过构建。[Keil 板级清单](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L1336-L1444) · [链接交叉引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L32-L65) · [Flash 执行区](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L4530-L4910)
+
+**MCU 配置入口。** 历史 `main.o` 引用 `HAL_Init`、系统时钟配置、GPIO、I2C1、ADC1、SPI1、USB PCD、TIM1/2/3 及 USART1 的 `MX_*_Init`，还有内核初始化、`MX_FREERTOS_Init` 和内核启动。USB 可确认初始化到设备控制器层，公开材料没有提供 USB 应用类的枚举记录。HAL 时基另有 `HAL_InitTick → HAL_TIM_Base_Start_IT`，TIM4 中断接到 HAL 定时器处理，板级计时也引用 `htim4`。工程列入 DMA、Flash、电源和 RCC 的 HAL 库；具体业务 DMA 通道应从该业务的配置证据确定。[主入口引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L32-L45) · [HAL 时基](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L119-L139) · [工程源文件](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L391-L760)
+
+### 历史镜像保留的 12 个板级驱动
+
+| 外设／驱动 | 从配置到使用能追到哪里 |
+| --- | --- |
+| LCD 接口、OLED（两项） | `MX_FREERTOS_Init` 引用 `LCD_Init`、清屏和字符串输出。此构建的 LCD 包装函数转调 `OLED_Init`；OLED 有设置位置、写命令、更新 framebuffer 等接口，写命令最终引用 `HAL_I2C_Master_Transmit`。可据此确认显示走 OLED 的 I2C 路径。[OLED 和 LCD 包装层](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1504-L1531) · [LCD 转调](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1621-L1633) |
+| MPU6050 | 初始化引用写寄存器、队列和事件组，镜像同时保留 `MPU6050_ReadData`、解析、回调和任务。检查顺序可从初始化、数据就绪回调、任务读取一路追到队列；具体量程、引脚仍需要该版 C 定义。[初始化与任务依赖](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1532-L1571) |
+| 普通 LED、彩色 LED（两项） | 普通 LED 保留 `Led_Init / Led_Control / Led_Test`。彩色 LED 保留 `ColorLED_Test / ColorLED_Set`，设置函数调用停止 PWM、配置通道、启动 PWM。调色与普通输出分别有不同入口。[两类灯的任务引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L50-L66) · [彩灯 PWM](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1678-L1696) |
+| DHT11 | `DHT11_Init`、引脚读写及 `DHT11_Read` 均进入镜像，驱动引用 GPIO 输入输出、毫秒和微秒延时。定位采样从主机拉线、切到读电平，再到定时读位。[传感器驱动与链接段](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+| 无源蜂鸣器 | `PlayMusic` 引用 `PassiveBuzzer_Init`，音符解析引用 `PassiveBuzzer_Set_Freq_Duty`。初始化依赖 GPIO、定时器基准和 PWM 通道，音乐层通过频率及占空比控制输出。[音乐入口](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L22-L26) · [蜂鸣器和定时器](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1660-L1678) |
+| 红外接收、旋转编码器、IRQ 分发（三项） | RTOS 初始化引用 `IRReceiver_Init` 和 `RotaryEncoder_Init`，分别创建接收队列和静态编码器队列。`driver_irq` 提供 HAL EXTI 回调，交叉引用可见它分发到编码器与 MPU 的回调。红外部分可确认接收初始化和队列，具体 GPIO 极性、协议时序待源文件核对。[初始化引用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L49-L57) · [IRQ 与编码器对象](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+| 板级计时、UART 输出（两项） | `driver_timer` 提供 `mdelay / udelay / system_get_ns`，可追到 HAL tick 和 `htim4`。`driver_uart` 的 `fputc` 转调 `HAL_UART_Transmit`，主入口有 USART1 初始化依赖。[板级计时](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map#L1572-L1575) · [链接符号和调用](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map) |
+
+### 另外 9 个驱动的配置线索
+
+以下对象列在工程内，map 提供其函数依赖，但在该次 `ER_IROM1` 中未找到这些对象的独立 Code 段。表中给出可从对象追到的操作；若要填该板实际引脚、频率或验证波形，需要补回与工程匹配的驱动源码。[板级文件分组](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template.uvprojx#L1336-L1444) · [对象引用、裁剪和最终内存分配](https://github.com/Mangta517/freertos-beginer/blob/88e3c2fa9133c614d937a5e172fbd0aabd3204b8/01_freertos_template/01_freertos_template.map)
+
+| 外设 | 该工程对象暴露的操作 |
+| --- | --- |
+| DS18B20 | 初始化释放单总线，起始事务调用引脚释放、微秒延时和引脚读；测试函数另引用 ROM 及温度读取。 |
+| 有源蜂鸣器 | 初始化 GPIO，再用 `HAL_GPIO_WritePin` 控制通断；对象还使用毫秒延时。 |
+| 红外发送 | 配定时器基准和 PWM 通道，启动／停止载波，借助延时安排发送间隔。 |
+| 光敏传感器 | ADC 校准后，读函数启动转换、轮询完成、读取 ADC 值。 |
+| 红外避障 | 驱动读取 GPIO 电平；遮挡对应的极性和接线引脚未从 map 判定。 |
+| SR04 超声波 | GPIO 写触发信号，使用微秒延时、读回波电平并调用 `system_get_ns` 计时。 |
+| W25Q64 SPI Flash | 驱动依赖 GPIO 片选、SPI 发送／接收／收发及延时；SPI1 初始化另可在主入口找到。 |
+| 电机 | GPIO 初始化和写引脚配合 PWM 通道配置、启动和停止；该次镜像无此驱动独立代码段。 |
+| 按键 | GPIO 初始化并读电平。能够确认对象的输入路径，无法据此填出按键接在哪一脚或消抖时间。 |
 
 ## 架构与执行机制
 
