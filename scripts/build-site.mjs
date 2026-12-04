@@ -8,6 +8,8 @@ const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA_DIR = path.join(REPO_ROOT, 'data');
 const DIST_DIR = path.join(REPO_ROOT, 'dist');
 
+export const PUBLIC_INDEX_FILES = ['llms.txt', 'llms-full.txt', 'data/catalog.json', 'data/graph.json', 'data/stats.json'];
+
 export function normalizeBase(raw = '') {
   const trimmed = String(raw).trim().replace(/^\/+|\/+$/g, '');
   return trimmed ? `/${trimmed}` : '';
@@ -50,14 +52,13 @@ export function copyPublicArtifacts({
   siteUrl = normalizeSiteOrigin(process.env.SITE_URL),
   siteBase = normalizeBase(process.env.SITE_BASE || ''),
 } = {}) {
-  for (const name of ['llms.txt', 'llms-full.txt']) {
-    fs.copyFileSync(path.join(repoRoot, name), path.join(distDir, name));
-  }
-
-  const distDataDir = path.join(distDir, 'data');
-  fs.mkdirSync(distDataDir, { recursive: true });
-  for (const name of ['catalog.json', 'graph.json', 'stats.json']) {
-    fs.copyFileSync(path.join(dataDir, name), path.join(distDataDir, name));
+  fs.mkdirSync(path.join(distDir, 'data'), { recursive: true });
+  for (const relative of PUBLIC_INDEX_FILES) {
+    let sourceDir = repoRoot;
+    if (relative.startsWith('data/')) {
+      sourceDir = dataDir;
+    }
+    fs.copyFileSync(path.join(sourceDir, path.basename(relative)), path.join(distDir, relative));
   }
 
   const fullOriginBase = `${siteUrl}${siteBase}`;

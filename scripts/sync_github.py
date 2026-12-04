@@ -15,7 +15,8 @@ import yaml
 
 from lint_kb import (
     ROOT, SHA, SLUG, SNAPSHOT_FILES, checked_snapshot_path, git_blob_sha, load_notes, load_yaml,
-    read_source_anchor_specs, redact_secrets, secret_hits, snapshot_inventory_errors, source_text, valid_source_path,
+    read_source_anchor_specs, redact_secrets, secret_hits, snapshot_inventory_errors, source_cache_paths, source_text,
+    valid_source_path,
 )
 
 REGISTRY = ROOT / "registry.yaml"
@@ -294,10 +295,20 @@ def replace_snapshot(staged, directory, updated_registry=None):
         shutil.rmtree(backup, ignore_errors=True)
 
 
+def snapshot_has_source_cache(key):
+    if checked_snapshot_path(key, "sources").exists():
+        return True
+    meta_path = checked_snapshot_path(key, "meta.json")
+    if not meta_path.is_file():
+        return False
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    return isinstance(meta, dict) and "source_blobs" in meta
+
+
 def sync_pinned_sources(key, item, paths, force=False):
     directory = checked_snapshot_path(key)
     sources = checked_snapshot_path(key, "sources")
-    if not paths and not sources.exists():
+    if not paths and not snapshot_has_source_cache(key):
         return
     sha = item.get("snapshot_commit")
     if not isinstance(sha, str) or not SHA.fullmatch(sha):
@@ -318,7 +329,7 @@ def sync_pinned_sources(key, item, paths, force=False):
             checked_snapshot_path(key, "sources", *path.split("/"))
     else:
         cached = cached_sources(key, meta, paths)
-        if set(cached) == set(meta.get("source_blobs", {})) == set(paths) and (paths or not sources.exists()):
+        if paths and set(cached) == set(meta.get("source_blobs", {})) == source_cache_paths(sources) == set(paths):
             print(f"源码已最新 {key} {sha[:12]}（{len(paths)} 个文件）", flush=True)
             return
     repository = item["repo"]
@@ -515,7 +526,7 @@ def main():
         anchor_paths = source_paths_by_project()
         if args.all and args.sync_sources is not None:
             keys = sorted(anchor_paths.keys() | {
-                key for key in registry["repos"] if (ROOT / "raw" / "snapshots" / key / "sources").exists()
+                key for key in registry["repos"] if snapshot_has_source_cache(key)
             })
         elif args.all:
             keys = [

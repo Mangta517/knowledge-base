@@ -278,8 +278,7 @@ function highlightLineTokens(line, state) {
 export function highlightCCode(rawCode = '', options = {}) {
   const normalized = String(rawCode || '')
     .replace(/\r\n/g, '\n')
-    .replace(/\r/g, '\n')
-    .replace(/\n+$/, '');
+    .replace(/\r/g, '\n');
 
   const parsedStart = Number.isInteger(options.startLine) && options.startLine > 0 ? options.startLine : 1;
   const highlightSet = new Set(

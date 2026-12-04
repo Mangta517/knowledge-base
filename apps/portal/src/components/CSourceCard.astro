@@ -131,16 +131,9 @@ const highlightCount = highlighted
   )}
 
   {highlighted ? (
-    <div class="kb-cs-code-box is-collapsed" data-c-code-box>
-      <div class="kb-cs-code-bar">
-        <button
-          type="button"
-          class="kb-cs-code-trigger"
-          data-c-toggle
-          aria-expanded="false"
-          aria-controls={codePanelId}
-          title={`点击展开或收起 ${filename}（${highlighted.totalLines} 行）`}
-        >
+    <details class="kb-cs-code-box" data-c-code-box>
+      <summary class="kb-cs-code-bar" aria-controls={codePanelId}>
+        <span class="kb-cs-code-trigger">
           <span class="kb-cs-chevron" aria-hidden="true">▸</span>
           <span class="kb-cs-code-lang">C</span>
           <span class="kb-cs-code-file" title={anchor.path}>{filename}</span>
@@ -152,24 +145,20 @@ const highlightCount = highlighted
               重点 {highlightCount} 行
             </span>
           )}
-        </button>
+        </span>
 
-        <div class="kb-cs-code-actions">
-          <button
-            type="button"
-            class="kb-cs-toggle-btn"
-            data-c-toggle
-            aria-expanded="false"
-            aria-controls={codePanelId}
-          >
-            展开源码
-          </button>
+        <span class="kb-cs-code-actions">
+          <span class="kb-cs-toggle-btn" aria-hidden="true">
+            <span class="kb-cs-open-label">展开源码</span>
+            <span class="kb-cs-close-label">收起源码</span>
+          </span>
           <button
             type="button"
             class="kb-cs-action-btn"
             data-c-copy
             aria-label={`复制 ${filename} 的 C 源码片段`}
             title="复制当前截取的 C 源码"
+            hidden
           >
             复制 C 代码
           </button>
@@ -182,21 +171,20 @@ const highlightCount = highlighted
           >
             GitHub ↗
           </a>
-        </div>
-      </div>
+        </span>
+      </summary>
 
-      <div id={codePanelId} class="kb-cs-code-body" data-c-code-body hidden>
+      <div id={codePanelId} class="kb-cs-code-body" data-c-code-body>
         <div class="kb-cs-code-viewport" tabindex="0" aria-label={`${filename} C 语言源码截取片段`}>
           <pre class="kb-cs-pre"><code class="kb-cs-code" set:html={highlightedLinesHtml} /></pre>
         </div>
 
         {showBottomClose && (
-          <div class="kb-cs-fold-bar">
+          <div class="kb-cs-fold-bar" data-c-fold hidden>
             <button
               type="button"
               class="kb-cs-fold-btn"
-              data-c-toggle
-              aria-expanded="false"
+              data-c-close
               aria-controls={codePanelId}
             >
               收起源码 ↑
@@ -204,7 +192,7 @@ const highlightCount = highlighted
           </div>
         )}
       </div>
-    </div>
+    </details>
   ) : (
     <div class="kb-cs-code-pending">
       <span class="kb-cs-pending-dot" aria-hidden="true"></span>
@@ -493,9 +481,15 @@ const highlightCount = highlighted
     padding: 0.42rem 0.68rem;
     border-bottom: 1px solid var(--kb-border);
     background: var(--kb-c-bar);
+    list-style: none;
+    cursor: pointer;
   }
 
-  .kb-cs-code-box.is-collapsed .kb-cs-code-bar {
+  .kb-cs-code-bar::-webkit-details-marker {
+    display: none;
+  }
+
+  .kb-cs-code-box:not([open]) .kb-cs-code-bar {
     border-bottom-color: transparent;
   }
 
@@ -528,11 +522,15 @@ const highlightCount = highlighted
     color: var(--sl-color-gray-3);
     font-size: 0.78rem;
     transition: transform 0.16s ease, color 0.15s ease;
+  }
+
+  .kb-cs-code-box[open] .kb-cs-chevron {
     transform: rotate(90deg);
   }
 
-  .kb-cs-code-box.is-collapsed .kb-cs-chevron {
-    transform: rotate(0deg);
+  .kb-cs-code-box:not([open]) .kb-cs-close-label,
+  .kb-cs-code-box[open] .kb-cs-open-label {
+    display: none;
   }
 
   .kb-cs-code-actions {
@@ -623,7 +621,8 @@ const highlightCount = highlighted
     color: var(--kb-topic);
   }
 
-  .kb-cs-code-body[hidden] {
+  .kb-cs-action-btn[hidden],
+  .kb-cs-fold-bar[hidden] {
     display: none;
   }
 

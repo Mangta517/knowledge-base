@@ -214,8 +214,8 @@ const thirdStatLabel =
             type="button"
             class="kb-ev-bulk-btn"
             data-c-toggle-all
-            data-bulk-state="closed"
             aria-pressed="false"
+            hidden
             title="一键展开或收起当前筛选结果中的所有 C 代码块"
           >
             展开全部代码
@@ -380,12 +380,12 @@ const thirdStatLabel =
 </div>
 
 <script>
-  import { handleCCodeClick, setCodeBoxOpen, syncBulkToggle } from '../lib/c-code-controls';
+  import { bindCCodeControls, syncBulkToggle } from '../lib/c-code-controls';
 
   const page = document.querySelector<HTMLElement>('[data-evidence-page]');
   if (page) {
     const scopeEl: HTMLElement = page;
-    scopeEl.dataset.cBound = '1';
+    bindCCodeControls(scopeEl);
     const modeBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-mode]'));
     const extBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-ext]'));
     const repoBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-repo-btn]'));
@@ -433,7 +433,7 @@ const thirdStatLabel =
     }
 
     function applyFilters(syncUrl = true) {
-      const q = query.trim().toLowerCase();
+      const q = query.trim().replace(/\s+/g, ' ').toLowerCase();
       const isFiles = activeMode === 'files';
       walkthroughPanel.hidden = isFiles;
       filesPanel.hidden = !isFiles;
@@ -565,7 +565,7 @@ const thirdStatLabel =
       applyFilters(true);
     });
 
-    // Delegated C code toggle, bulk toggle, copy, and file-to-walkthrough jump handlers
+    // File-to-walkthrough jump handler
     page.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
       if (!target) return;
@@ -587,19 +587,15 @@ const thirdStatLabel =
             searchInput.value = '';
             applyFilters(true);
           }
-          const codeBox = card.querySelector<HTMLElement>('[data-c-code-box]');
+          const codeBox = card.querySelector<HTMLDetailsElement>('[data-c-code-box]');
           if (codeBox) {
-            setCodeBoxOpen(codeBox, true);
-            syncBulkToggle(scopeEl);
+            codeBox.open = true;
           }
           card.scrollIntoView({ behavior: 'smooth', block: 'center' });
           card.classList.add('is-jump-flash');
           window.setTimeout(() => card.classList.remove('is-jump-flash'), 1600);
         }
-        return;
       }
-
-      handleCCodeClick(scopeEl, target);
     });
 
     applyFilters(false);

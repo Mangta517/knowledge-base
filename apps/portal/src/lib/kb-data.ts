@@ -900,7 +900,7 @@ const sourceAnchorCatalogCache = new WeakMap<KbBundle, SourceAnchorCatalog>();
 
 function countCodeLines(code?: string): number {
   if (!code || !code.trim()) return 0;
-  return code.replace(/\r\n/g, '\n').replace(/\n+$/, '').split('\n').length;
+  return code.split(/\r\n|\r|\n/).length;
 }
 
 function buildAnchorSearchKey(anchor: {
@@ -929,7 +929,7 @@ function buildAnchorSearchKey(anchor: {
     anchor.summary,
     ...anchor.engineering_details,
     ...anchor.related_docs.map((r) => `${r.doc_title} ${r.section} ${r.label || ''}`),
-    anchor.code ? anchor.code.slice(0, 1200) : '',
+    anchor.code ?? '',
   ]
     .join(' ')
     .replace(/\s+/g, ' ')

@@ -34,8 +34,8 @@ const indexHref = projectRepo
           type="button"
           class="kb-doc-c-bulk"
           data-c-toggle-all
-          data-bulk-state="closed"
           aria-pressed="false"
+          hidden
         >
           展开全部代码
         </button>
@@ -54,19 +54,9 @@ const indexHref = projectRepo
 )}
 
 <script>
-  import { handleCCodeClick, syncBulkToggle } from '../lib/c-code-controls';
+  import { bindCCodeControls } from '../lib/c-code-controls';
 
-  document.querySelectorAll<HTMLElement>('[data-c-code-scope]').forEach((scope) => {
-    if (scope.dataset.cBound === '1') return;
-    scope.dataset.cBound = '1';
-    syncBulkToggle(scope);
-
-    scope.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      if (!target) return;
-      handleCCodeClick(scope, target);
-    });
-  });
+  document.querySelectorAll<HTMLElement>('[data-c-code-scope]').forEach(bindCCodeControls);
 </script>
 
 <style>
