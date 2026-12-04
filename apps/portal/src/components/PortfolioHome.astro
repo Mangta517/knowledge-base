@@ -36,7 +36,14 @@ const TOPIC_SHORT_LABELS: Record<string, string> = {
   'ethernet-link-and-ip': '网口可达',
   'sensor-feedback-pipeline': '反馈时序',
   'task-and-bus-ownership': '总线所有权',
+  'peripheral-bus-and-storage-drivers': '总线存储驱动',
+  'sensor-display-and-actuator-drivers': '传感执行驱动',
 };
+
+const DRIVER_GUIDE_SPECS: Array<{ id: string; label: string }> = [
+  { id: 'peripheral-bus-and-storage-drivers', label: '总线与存储驱动' },
+  { id: 'sensor-display-and-actuator-drivers', label: '传感与执行器驱动' },
+];
 
 const SEVERITY_SHORT: Record<string, string> = {
   high: 'HIGH',
@@ -181,6 +188,22 @@ const totalMermaids =
   allItems.reduce((sum, item) => sum + (item.mermaid_count ?? 0), 0);
 const crossNotesCount = counts.topics + counts.adrs + counts.troubleshooting + counts.synthesis;
 
+const driverGuides = DRIVER_GUIDE_SPECS.map((spec) => {
+  const topic = topicById.get(spec.id);
+  return topic
+    ? {
+        id: topic.id,
+        label: spec.label,
+        title: topic.title,
+        href: withDocRoute(topic.route),
+      }
+    : null;
+}).filter((x): x is { id: string; label: string; title: string; href: string } => Boolean(x));
+
+const driverAnchorCount =
+  sourceAnchorCatalog.categories.find((c) => c.name === '外设驱动')?.count ?? 0;
+const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('外设驱动')}`;
+
 const heroDomains = [
   'STM32 · MSPM0',
   'FreeRTOS',
@@ -302,6 +325,35 @@ const heroDomains = [
           检索 <kbd>Ctrl K</kbd>
         </button>
       </div>
+
+      {(driverAnchorCount > 0 || driverGuides.length > 0) && (
+        <div class="kb-driver-strip" aria-label="外设驱动配置与源码速查入口">
+          <span class="kb-driver-label">外设驱动</span>
+          <div class="kb-driver-links">
+            {driverGuides.map((guide) => (
+              <a
+                class="kb-driver-pill kb-type-topic"
+                href={guide.href}
+                title={`阅读手册配置专题：${guide.title}`}
+              >
+                <span>{guide.label}</span>
+                <span class="kb-driver-arrow" aria-hidden="true">→</span>
+              </a>
+            ))}
+            {driverAnchorCount > 0 && (
+              <a
+                class="kb-driver-pill kb-type-adr"
+                href={driverEvidenceHref}
+                title="一键直达 C 源码精讲的「外设驱动」分类"
+              >
+                <span>驱动源码精讲</span>
+                <span class="kb-driver-count">{driverAnchorCount}</span>
+                <span class="kb-driver-arrow" aria-hidden="true">→</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
     </div>
 
     <div class="kb-hero-visual">
@@ -1233,6 +1285,76 @@ const heroDomains = [
     font-family: var(--sl-font-mono);
     font-size: 0.66rem;
     font-weight: 500;
+  }
+
+  .kb-driver-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.42rem 0.55rem;
+    padding: 0.48rem 0.68rem;
+    border-radius: 0.6rem;
+    border: 1px dashed color-mix(in srgb, var(--kb-topic) 42%, var(--kb-border));
+    background: color-mix(in srgb, var(--kb-surface) 92%, var(--kb-topic-soft));
+  }
+
+  .kb-driver-label {
+    padding: 0.1rem 0.44rem;
+    border-radius: 999px;
+    background: var(--kb-topic-soft);
+    color: var(--kb-topic);
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .kb-driver-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.38rem;
+  }
+
+  .kb-driver-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.2rem 0.58rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--kb-type-color) 36%, var(--kb-border));
+    background: var(--kb-surface);
+    color: var(--sl-color-gray-1);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+  }
+
+  .kb-driver-pill:hover,
+  .kb-driver-pill:focus-visible {
+    border-color: var(--kb-type-color);
+    background: color-mix(in srgb, var(--kb-surface) 90%, var(--kb-type-color));
+    color: var(--kb-type-color);
+    transform: translateY(-1px);
+  }
+
+  .kb-driver-count {
+    padding: 0.02rem 0.34rem;
+    border-radius: 999px;
+    background: var(--kb-type-soft);
+    color: var(--kb-type-color);
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kb-driver-arrow {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    opacity: 0.78;
   }
 
   /* ===========================

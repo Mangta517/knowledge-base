@@ -23,6 +23,24 @@ const {
 } = anchorCatalog;
 
 const projectById = new Map(catalog.projects.map((p) => [p.id, p]));
+const topicById = new Map(catalog.topics.map((t) => [t.id, t]));
+
+const DRIVER_GUIDE_SPECS: Array<{ id: string; label: string }> = [
+  { id: 'peripheral-bus-and-storage-drivers', label: '总线与存储驱动指南' },
+  { id: 'sensor-display-and-actuator-drivers', label: '传感与执行器驱动指南' },
+];
+const driverGuides = DRIVER_GUIDE_SPECS.map((spec) => {
+  const topic = topicById.get(spec.id);
+  return topic
+    ? {
+        id: topic.id,
+        label: spec.label,
+        title: topic.title,
+        href: withDocRoute(topic.route),
+      }
+    : null;
+}).filter((x): x is { id: string; label: string; title: string; href: string } => Boolean(x));
+const driverAnchorCount = categories.find((c) => c.name === '外设驱动')?.count ?? 0;
 
 // Aggregate strictly C-language (.c / .h) distribution per repository
 const repoMap = new Map<
@@ -130,6 +148,32 @@ const thirdStatLabel =
       <p class="kb-ev-scope-note is-ready">
         已由后端固定快照直出 <strong>{inlineCodeCount}</strong> 段真实 C 源码（共 <strong>{totalCodeLines}</strong> 行），支持按文件、符号、代码关键字与工程分类即时检索。
       </p>
+    )}
+    {(driverAnchorCount > 0 || driverGuides.length > 0) && (
+      <div class="kb-ev-driver-bar" aria-label="外设驱动配置与源码直达">
+        <span class="kb-ev-driver-tag">外设驱动配置</span>
+        {driverAnchorCount > 0 && (
+          <button
+            type="button"
+            class="kb-ev-driver-btn"
+            data-ev-driver-toggle
+            aria-pressed="false"
+            title="一键切换仅看「外设驱动」分类源码精讲"
+          >
+            <span>仅看外设驱动源码</span>
+            <span class="kb-ev-driver-count">{driverAnchorCount}</span>
+          </button>
+        )}
+        {driverGuides.map((guide) => (
+          <a
+            class="kb-ev-driver-link"
+            href={guide.href}
+            title={`阅读按手册整理的驱动配置步骤：${guide.title}`}
+          >
+            {guide.label} →
+          </a>
+        ))}
+      </div>
     )}
   </div>
 
@@ -390,6 +434,7 @@ const thirdStatLabel =
     const extBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-ext]'));
     const repoBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-repo-btn]'));
     const catBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-cat]'));
+    const driverToggleBtn = page.querySelector<HTMLButtonElement>('[data-ev-driver-toggle]');
     const typeBtns = Array.from(page.querySelectorAll<HTMLButtonElement>('[data-ev-type]'));
     const searchInput = page.querySelector<HTMLInputElement>('[data-ev-search]')!;
     const countEl = page.querySelector<HTMLElement>('[data-ev-count]')!;
@@ -478,6 +523,11 @@ const thirdStatLabel =
         btn.classList.toggle('is-active', on);
         btn.setAttribute('aria-pressed', String(on));
       });
+      if (driverToggleBtn) {
+        const on = activeCat === '外设驱动';
+        driverToggleBtn.classList.toggle('is-active', on);
+        driverToggleBtn.setAttribute('aria-pressed', String(on));
+      }
       typeBtns.forEach((btn) => {
         const on = btn.dataset.evType === activeType;
         btn.classList.toggle('is-active', on);
@@ -542,6 +592,13 @@ const thirdStatLabel =
         applyFilters(true);
       });
     });
+
+    if (driverToggleBtn) {
+      driverToggleBtn.addEventListener('click', () => {
+        activeCat = activeCat === '外设驱动' ? 'all' : '外设驱动';
+        applyFilters(true);
+      });
+    }
 
     typeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -707,6 +764,80 @@ const thirdStatLabel =
     color: var(--sl-color-gray-3);
     font-size: 0.76rem;
     line-height: 1.55;
+  }
+
+  .kb-ev-driver-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.42rem 0.5rem;
+    padding-top: 0.42rem;
+    border-top: 1px dashed var(--kb-border);
+  }
+
+  .kb-ev-driver-tag {
+    padding: 0.08rem 0.46rem;
+    border-radius: 999px;
+    background: var(--kb-topic-soft);
+    color: var(--kb-topic);
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .kb-ev-driver-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.18rem 0.56rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--kb-adr) 42%, var(--kb-border));
+    background: var(--kb-surface-elevated);
+    color: var(--sl-color-gray-1);
+    font: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .kb-ev-driver-btn:hover,
+  .kb-ev-driver-btn.is-active {
+    border-color: var(--kb-adr);
+    background: var(--kb-adr-soft);
+    color: var(--kb-adr);
+  }
+
+  .kb-ev-driver-count {
+    padding: 0.02rem 0.34rem;
+    border-radius: 999px;
+    background: var(--kb-adr-soft);
+    color: var(--kb-adr);
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kb-ev-driver-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.56rem;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--kb-topic) 38%, var(--kb-border));
+    background: var(--kb-surface-elevated);
+    color: var(--kb-topic);
+    font-size: 0.74rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: border-color 0.16s ease, background-color 0.16s ease;
+  }
+
+  .kb-ev-driver-link:hover,
+  .kb-ev-driver-link:focus-visible {
+    border-color: var(--kb-topic);
+    background: var(--kb-topic-soft);
   }
 
   .kb-ev-scope-note.is-ready {
