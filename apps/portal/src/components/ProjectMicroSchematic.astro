@@ -10,8 +10,8 @@ const { project } = Astro.props;
 const steps = getProjectSignalFlow(project).slice(0, 4);
 const primarySpec = project.highlights?.[0];
 const mcuLabel = (project.mcu || project.primary_language || 'MCU').replace(/（.*?）/g, '');
-
 ---
+
 <div class="kb-hardware-strip">
   <div class="kb-hardware-id">
     <span class="kb-chip-mark" aria-hidden="true"></span>
@@ -28,45 +28,65 @@ const mcuLabel = (project.mcu || project.primary_language || 'MCU').replace(/（
 <style>
   .kb-hardware-strip {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.55rem;
     padding-bottom: 0.85rem;
-    border-bottom: 1px solid var(--kb-border);
+    border-bottom: 1px solid var(--hairline);
   }
+
   .kb-hardware-id {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
-    font: 550 0.83rem/1.4 var(--sl-font-mono);
+    gap: 0.5rem;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 550;
+    line-height: 1.4;
+    color: var(--text);
   }
-  .kb-hardware-id > span:last-child:not(:first-child) { margin-left: auto; color: var(--sl-color-gray-3); }
+
+  .kb-hardware-id > span:last-child:not(:first-child) {
+    margin-left: auto;
+    color: var(--text-3);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
+  }
+
   .kb-chip-mark {
     position: relative;
     display: inline-block;
-    width: 1.7rem;
-    height: 1.7rem;
-    color: var(--kb-accent);
+    width: 1.45rem;
+    height: 1.45rem;
+    color: var(--text-3);
     background:
-      repeating-linear-gradient(90deg, transparent 0 3px, currentColor 3px 5px) center / 68% 100% no-repeat,
-      repeating-linear-gradient(0deg, transparent 0 3px, currentColor 3px 5px) center / 100% 68% no-repeat;
+      repeating-linear-gradient(90deg, transparent 0 3px, currentColor 3px 4.5px) center / 66% 100% no-repeat,
+      repeating-linear-gradient(0deg, transparent 0 3px, currentColor 3px 4.5px) center / 100% 66% no-repeat;
   }
+
   .kb-chip-mark::after {
     content: '';
     position: absolute;
-    inset: 3px;
-    border: 2px solid currentColor;
+    inset: 2.5px;
+    border: 1.5px solid currentColor;
     border-radius: 3px;
-    background: var(--kb-project-soft);
+    background: var(--kb-surface-elevated);
   }
+
   .kb-signal-steps {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.2rem 0.45rem;
+    gap: 0.18rem 0.42rem;
     margin: 0;
     padding: 0;
     list-style: none;
-    color: var(--sl-color-gray-2);
-    font-size: 0.79rem;
+    color: var(--text-2);
+    font-size: 0.76rem;
+    line-height: 1.45;
   }
-  .kb-signal-steps li + li::before { content: '›'; margin-right: 0.45rem; color: var(--kb-accent); }
+
+  .kb-signal-steps li + li::before {
+    content: '›';
+    margin-right: 0.42rem;
+    color: var(--faint);
+  }
 </style>

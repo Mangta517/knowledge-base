@@ -113,15 +113,9 @@ export default defineConfig({
         },
       ],
       customCss: [
-        '@fontsource-variable/plus-jakarta-sans',
-        '@fontsource-variable/source-sans-3',
-        '@fontsource-variable/noto-sans-sc',
         '@fontsource/maple-mono/400.css',
-        '@fontsource/maple-mono/400-italic.css',
         '@fontsource/maple-mono/500.css',
         '@fontsource/maple-mono/600.css',
-        '@fontsource/maple-mono/700.css',
-        'lxgw-wenkai-screen-webfont/lxgwwenkaigbscreen.css',
         './src/styles/custom.css',
       ],
       components: {

@@ -204,15 +204,18 @@ const driverGuides = DRIVER_GUIDE_SPECS.map((spec) => {
 const driverAnchorCount =
   sourceAnchorCatalog.categories.find((c) => c.name === '外设驱动')?.count ?? 0;
 const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('外设驱动')}`;
-
 ---
 
 <div class="kb-home not-content">
+  <!-- 1. Apple Editorial Product Hero -->
   <section class="kb-hero-grid" aria-labelledby="_top">
     <div class="kb-hero-copy">
-      <p class="kb-hero-byline"><span class="kb-copper-line" aria-hidden="true"></span>{catalog.owner} 的工程手册</p>
-      <h1 id="_top" class="kb-hero-title">嵌入式<br />工程知识库<span aria-hidden="true">.</span></h1>
-      <p class="kb-hero-summary">沿着真实项目的外设配置、C 源码与排障记录，读懂一套固件如何工作。</p>
+      <p class="kb-hero-byline">
+        <span class="kb-live-dot" aria-hidden="true"></span>
+        <span>{catalog.owner} · 公开嵌入式工程手册</span>
+      </p>
+      <h1 id="_top" class="kb-hero-title">嵌入式<br />工程知识库</h1>
+      <p class="kb-hero-summary">沿着真实项目的外设配置、C 源码与排障记录，系统理解固件架构与硬件边界。</p>
       <div class="kb-actions">
         <a class="kb-action kb-action--primary" href="#kb-projects" data-metric-jump="projects">浏览项目档案 <span aria-hidden="true">↓</span></a>
         <PortalSearchButton class="kb-action kb-search-btn" shortcut>搜索知识库</PortalSearchButton>
@@ -221,10 +224,11 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     </div>
     <figure class="kb-cover-plate">
       <img src={withBase('/firmware-hero.webp')} width="1280" height="853" alt="芯片、铜色布线层与电路板的分层示意" fetchpriority="high" />
-      <figcaption><span>微控制器组件</span><span lang="en">MCU / PCB</span></figcaption>
+      <figcaption><span>微控制器与硬件分层</span><span lang="en">MCU / PCB</span></figcaption>
     </figure>
   </section>
 
+  <!-- 2. Unified White Panel Metric Strip (hairline separated) -->
   <nav class="kb-metric-bento" aria-label="知识库目录">
     <a class="kb-metric-card" href="#kb-projects" data-metric-jump="projects">
       <span class="kb-metric-label">项目档案</span>
@@ -250,6 +254,7 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     </a>
   </nav>
 
+  <!-- 3. Project Archive Matrix -->
   <section aria-labelledby="kb-projects" data-project-matrix>
     <div class="kb-section-head">
       <div class="kb-section-title-row">
@@ -258,54 +263,58 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
         </h2>
       </div>
       <button type="button" class="kb-reset-filter" data-filter-reset hidden>
-        重置 ✕
+        重置筛选 ✕
       </button>
     </div>
 
     <div class="kb-catalog-layout">
       <div class="kb-filter-bar" data-filter-bar hidden>
-        <span class="kb-filter-label">项目分级</span>
-        <div class="kb-filter-group" role="group" aria-label="项目分级筛选">
-          <button type="button" class="kb-filter-chip is-active" data-tier-filter="all">
-            全部 ({counts.projects})
-          </button>
-          <button type="button" class="kb-filter-chip" data-tier-filter="core">
-            Core ({stats.by_tier.core || 0})
-          </button>
-          {(stats.by_tier.active || 0) > 0 && (
-            <button type="button" class="kb-filter-chip" data-tier-filter="active">
-              Active ({stats.by_tier.active})
+        <div class="kb-filter-section">
+          <span class="kb-filter-label">项目分级</span>
+          <div class="kb-filter-group kb-seg-group" role="group" aria-label="项目分级筛选">
+            <button type="button" class="kb-filter-chip is-active" data-tier-filter="all">
+              全部 ({counts.projects})
             </button>
-          )}
-          {(stats.by_tier.archive || 0) > 0 && (
-            <button type="button" class="kb-filter-chip" data-tier-filter="archive">
-              Archive ({stats.by_tier.archive})
+            <button type="button" class="kb-filter-chip" data-tier-filter="core">
+              Core ({stats.by_tier.core || 0})
             </button>
-          )}
+            {(stats.by_tier.active || 0) > 0 && (
+              <button type="button" class="kb-filter-chip" data-tier-filter="active">
+                Active ({stats.by_tier.active})
+              </button>
+            )}
+            {(stats.by_tier.archive || 0) > 0 && (
+              <button type="button" class="kb-filter-chip" data-tier-filter="archive">
+                Archive ({stats.by_tier.archive})
+              </button>
+            )}
+          </div>
         </div>
 
-        <span class="kb-filter-label">技术栈</span>
-        <div class="kb-filter-group kb-tech-filters" role="group" aria-label="技术栈筛选">
-          {primaryTechs.map(([tech, count]) => (
-            <button type="button" class="kb-filter-chip" data-tech-filter={tech}>
-              {tech} <span class="kb-chip-count">{count}</span>
-            </button>
-          ))}
-          {extraTechs.map(([tech, count]) => (
-            <button
-              type="button"
-              class="kb-filter-chip kb-extra-tech"
-              data-tech-filter={tech}
-              hidden
-            >
-              {tech} <span class="kb-chip-count">{count}</span>
-            </button>
-          ))}
-          {extraTechs.length > 0 && (
-            <button type="button" class="kb-filter-more" data-toggle-extra-tech>
-              +{extraTechs.length}
-            </button>
-          )}
+        <div class="kb-filter-section">
+          <span class="kb-filter-label">技术栈</span>
+          <div class="kb-filter-group kb-tech-filters" role="group" aria-label="技术栈筛选">
+            {primaryTechs.map(([tech, count]) => (
+              <button type="button" class="kb-filter-chip" data-tech-filter={tech}>
+                {tech} <span class="kb-chip-count">{count}</span>
+              </button>
+            ))}
+            {extraTechs.map(([tech, count]) => (
+              <button
+                type="button"
+                class="kb-filter-chip kb-extra-tech"
+                data-tech-filter={tech}
+                hidden
+              >
+                {tech} <span class="kb-chip-count">{count}</span>
+              </button>
+            ))}
+            {extraTechs.length > 0 && (
+              <button type="button" class="kb-filter-more" data-toggle-extra-tech>
+                +{extraTechs.length}
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -435,7 +444,7 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
                       href={`${withBase('/graph/')}?node=${encodeURIComponent(project.id)}`}
                       title={`在知识图谱中定位 ${project.title}`}
                     >
-                      图谱 ☍
+                      图谱
                     </a>
                     {projectRepoUrl && (
                       <a
@@ -454,15 +463,19 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
           })}
         </div>
         <p class="kb-empty-filter" data-project-empty hidden>
-          无匹配项目。点击“重置”查看全部项目。
+          无匹配项目。点击“重置筛选”查看全部项目。
         </p>
       </div>
     </div>
   </section>
 
+  <!-- 4. Unified Driver Guides Panel -->
   {(driverAnchorCount > 0 || driverGuides.length > 0) && (
     <section class="kb-driver-strip" aria-labelledby="kb-driver-heading">
-      <h2 id="kb-driver-heading">外设驱动</h2>
+      <div class="kb-driver-head">
+        <h2 id="kb-driver-heading">外设驱动指南</h2>
+        <span class="kb-driver-sub">总线、存储与传感器配置入口</span>
+      </div>
       <div class="kb-driver-links">
         {driverGuides.map((guide) => (
           <a href={guide.href} title={guide.title}>
@@ -479,6 +492,7 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     </section>
   )}
 
+  <!-- 5. Reading Tracks -->
   <section aria-labelledby="kb-tracks-heading" class="kb-tracks-section">
     <div class="kb-section-head">
       <h2 id="kb-tracks-heading">阅读路线</h2>
@@ -486,19 +500,25 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     <ReadingTrackStepper tracks={readingTracks} byId={byId} />
   </section>
 
+  <!-- 6. Firmware Signal Architecture + Liquid Glass Colored CTA -->
   <section class="kb-architecture" aria-labelledby="kb-architecture-heading">
-    <div class="kb-architecture-intro">
-      <h2 id="kb-architecture-heading">固件信号链</h2>
-      <p>沿着采样、DMA 组帧、任务调度和执行环节，查看各项目的设计与源码。</p>
-      <div class="kb-architecture-links">
-        {synthesis && <a href={withDocRoute(synthesis.route)}>架构演进总览 →</a>}
-        <a href={withBase('/graph/')}>知识图谱 →</a>
+    <div class="kb-architecture-cta">
+      <span class="kb-cta-orb kb-cta-orb--a" aria-hidden="true"></span>
+      <span class="kb-cta-orb kb-cta-orb--b" aria-hidden="true"></span>
+      <div class="kb-architecture-intro">
+        <span class="kb-cta-eyebrow">SYSTEM ARCHITECTURE</span>
+        <h2 id="kb-architecture-heading">固件信号链</h2>
+        <p>沿着采样、DMA 组帧、RTOS 独占与暂存提交四层结构，串联各项目的设计决策与 C 源码证据。</p>
+        <div class="kb-architecture-links">
+          {synthesis && <a class="kb-glass-chip" href={withDocRoute(synthesis.route)}>架构演进总览 →</a>}
+          <a class="kb-glass-chip" href={withBase('/graph/')}>打开知识图谱 →</a>
+        </div>
       </div>
     </div>
     <HeroSignalStage />
   </section>
 
-  <!-- 4. Cross-Project Visual Bento Library -->
+  <!-- 7. Cross-Project Knowledge Library -->
   <section aria-labelledby="kb-library" class="kb-library-section">
     <div class="kb-library-header">
       <div class="kb-section-title-row">
@@ -513,7 +533,6 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
             class={colorClass}
             aria-controls={`kb-panel-${id}`}
           >
-            <span class="kb-tab-dot" aria-hidden="true"></span>
             {label}
             <span class="kb-tab-badge">{items.length}</span>
           </button>
@@ -525,7 +544,6 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
           data-tab-all="1"
           aria-controls={groups.map((g) => `kb-panel-${g.id}`).join(' ')}
         >
-          <span class="kb-tab-dot" aria-hidden="true"></span>
           全部
           <span class="kb-tab-badge">{crossNotesCount}</span>
         </button>
@@ -552,7 +570,7 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
                     )}
                   </div>
                   <span class="kb-bento-stats">
-                    {item.mermaidCount > 0 && <span>{item.mermaidCount}图 · </span>}
+                    {item.mermaidCount > 0 && <span>{item.mermaidCount} 图 · </span>}
                     {item.readingMinutes}m
                   </span>
                 </div>
@@ -564,7 +582,6 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
                   </a>
                 </h4>
 
-                {/* Non-TS cards show 1-line compact caption + animated telemetry bar */}
                 {!isTs && (
                   <>
                     <p class="kb-bento-desc" title={item.description}>{item.description}</p>
@@ -579,18 +596,16 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
                   </>
                 )}
 
-                {/* Animated Diagnostic Scanner Pipeline for Troubleshooting items */}
                 {item.phases && item.phases.length > 0 && (
                   <div class="kb-phase-strip" aria-label="故障排查阶段链路">
                     {item.phases.map((phase, pIdx) => (
-                      <span class="kb-phase-pill" style={`--phase-idx: ${pIdx};`}>
+                      <span class="kb-phase-pill">
                         <b>{pIdx + 1}</b> {phase}
                       </span>
                     ))}
                   </div>
                 )}
 
-                {/* Compact 1-line Root Cause & Locator Strip (expands smoothly on hover) */}
                 {(item.rootCause || item.locatedBy) && (
                   <div class="kb-ts-digest" aria-label="故障根因与定位摘要">
                     {item.rootCause && (
@@ -630,93 +645,136 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   .kb-home {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: clamp(1.75rem, 3.8vw, 3.5rem);
+    gap: var(--section-gap);
   }
 
+  /* ── 1. Apple Editorial Product Hero ── */
   .kb-hero-grid {
     display: grid;
-    grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
     align-items: center;
-    gap: clamp(2rem, 6vw, 6.5rem);
-    padding-block: clamp(1rem, 3vw, 2.25rem);
+    gap: clamp(2rem, 5vw, 4.5rem);
+    padding-block: clamp(1rem, 3vw, 2.5rem) clamp(0.25rem, 1vw, 0.75rem);
   }
 
-  .kb-hero-copy { min-width: 0; }
-
-  .kb-hero-byline, .kb-cover-date, .kb-cover-plate figcaption {
-    color: var(--sl-color-gray-3);
-    font-size: 0.85rem;
+  .kb-hero-copy {
+    min-width: 0;
   }
 
   .kb-hero-byline {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
-    margin: 0 0 1.25rem;
-    font-weight: 650;
+    gap: 0.55rem;
+    margin: 0 0 1rem;
+    color: var(--text-3);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
   }
 
-  .kb-copper-line {
-    width: 2rem;
-    height: 3px;
-    background: var(--kb-accent);
+  .kb-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--live);
+    animation: pulse-dot 2.2s infinite;
+    flex-shrink: 0;
   }
 
   .kb-hero-title {
     margin: 0;
-    color: var(--sl-color-white);
-    font-size: clamp(3.25rem, 5.8vw, 5.4rem);
-    font-weight: 760;
-    letter-spacing: -0.055em;
-    line-height: 1.11;
+    color: var(--text);
+    font-size: clamp(2.35rem, 5.4vw, 3.75rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.06;
   }
-
-  .kb-hero-title span { color: var(--kb-accent); }
 
   .kb-hero-summary {
-    max-width: 25em;
-    margin: 1.2rem 0 1.6rem;
-    color: var(--sl-color-gray-2);
-    line-height: 1.7;
-    font-size: clamp(1rem, 1.35vw, 1.16rem);
+    max-width: 28em;
+    margin: 1.1rem 0 1.65rem;
+    color: var(--text-2);
+    line-height: 1.6;
+    font-size: clamp(0.98rem, 1.7vw, 1.125rem);
   }
 
-  .kb-actions { display: flex; flex-wrap: wrap; gap: 0.65rem; }
+  .kb-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
   .kb-action {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.6rem;
-    min-height: 2.85rem;
-    padding: 0.45rem 1.05rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 999px;
-    background: var(--kb-surface);
-    color: var(--sl-color-white);
-    font: 610 0.95rem var(--sl-font);
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0 1.35rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    font-family: var(--font);
+    font-size: 0.9rem;
+    font-weight: 550;
     text-decoration: none;
     cursor: pointer;
+    transition:
+      background-color 0.18s var(--ease-out-quart),
+      border-color 0.18s var(--ease-out-quart),
+      box-shadow 0.18s var(--ease-out-quart);
   }
 
-  .kb-action[hidden] { display: none; }
-  .kb-action:hover { border-color: var(--kb-border-strong); }
-  .kb-action--primary {
-    border-color: var(--sl-color-white);
-    background: var(--sl-color-white);
-    color: var(--sl-color-black);
+  .kb-action[hidden] {
+    display: none;
   }
-  .kb-action--primary:hover { background: var(--sl-color-gray-2); }
-  .kb-action :global(kbd) { font: 0.72rem var(--sl-font-mono); color: var(--sl-color-gray-3); }
-  .kb-cover-date { display: block; margin-top: 1.1rem; font-variant-numeric: tabular-nums; }
+
+  .kb-action:hover {
+    border-color: var(--kb-border-strong);
+    background: var(--hover);
+  }
+
+  .kb-action--primary {
+    border-color: transparent;
+    background: var(--accent);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0, 113, 227, 0.24);
+  }
+
+  .kb-action--primary:hover {
+    border-color: transparent;
+    background: var(--accent-link);
+    box-shadow: 0 6px 18px rgba(0, 113, 227, 0.3);
+  }
+
+  .kb-action :global(kbd) {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-3);
+  }
+
+  .kb-cover-date {
+    display: block;
+    margin-top: 1.15rem;
+    color: var(--text-3);
+    font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
+  }
 
   .kb-cover-plate {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
     margin: 0;
     overflow: hidden;
-    border-radius: var(--kb-radius-large);
-    background: #ebe9e7;
-    color: #343330;
+    border-radius: var(--r-hero);
+    border: 1px solid var(--hairline);
+    background: #f0f0f2;
+    color: #424245;
+    box-shadow: var(--sh-panel);
   }
 
   .kb-cover-plate img {
@@ -727,138 +785,101 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     display: block;
   }
 
-  :global(:root[data-theme="dark"]) .kb-cover-plate { filter: brightness(0.82); }
+  :global(:root:not([data-theme='light'])) .kb-cover-plate {
+    background: #1c1c1e;
+    color: #a1a1a6;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-cover-plate img {
+    filter: brightness(0.88) contrast(1.04);
+  }
 
   .kb-cover-plate figcaption {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    margin-inline: 1.25rem;
-    padding-block: 0.55rem 0.75rem;
-    border-top: 1px solid #c8c5bf;
-    color: inherit;
-    font-size: 0.76rem;
-    font-weight: 600;
+    padding: 0.72rem 1.35rem;
+    border-top: 1px solid rgba(0, 0, 0, 0.06);
+    font-size: 0.75rem;
+    font-weight: 550;
   }
-  .kb-cover-plate [lang='en'] { font-family: var(--sl-font-mono); letter-spacing: 0.08em; }
 
+  :global(:root:not([data-theme='light'])) .kb-cover-plate figcaption {
+    border-top-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .kb-cover-plate [lang='en'] {
+    font-family: var(--mono);
+    letter-spacing: 0.06em;
+    color: var(--text-3);
+  }
+
+  /* ── 2. Unified White Panel Metric Strip ── */
   .kb-metric-bento {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
     overflow: hidden;
-    border: 1px solid var(--kb-border);
-    border-radius: var(--kb-radius-medium);
-    background: var(--kb-border);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background: var(--hairline);
+    box-shadow: var(--sh-panel);
   }
+
   .kb-metric-card {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 0.1rem 0.5rem;
-    padding: clamp(1rem, 2vw, 1.65rem);
+    gap: 0.2rem 0.5rem;
+    padding: clamp(1rem, 2.2vw, 1.5rem);
     border: 1px solid transparent;
-    background: var(--kb-surface);
-    color: var(--sl-color-white);
+    background: var(--surface);
+    color: var(--text);
     text-decoration: none;
-  }
-  .kb-metric-card:hover { border-color: var(--kb-border-strong); background: var(--kb-surface-elevated); }
-  .kb-metric-card:focus-visible { outline-offset: -4px; }
-  .kb-metric-label { grid-column: 1 / -1; color: var(--sl-color-gray-3); font-size: 0.86rem; font-weight: 550; }
-  .kb-metric-num { font: 630 clamp(1.9rem, 2.9vw, 2.75rem)/1.15 var(--kb-font-display); letter-spacing: -0.05em; }
-  .kb-metric-go { color: var(--kb-accent); font-size: 1.3rem; }
-
-  .kb-driver-strip {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem 1.5rem;
-    align-items: center;
-    padding: 0.6rem 1.2rem;
-    margin-top: -0.9rem;
-    border-block: 1px solid var(--kb-border);
+    transition:
+      background-color 0.18s var(--ease-out-quart),
+      border-color 0.18s var(--ease-out-quart);
   }
 
-  .kb-home .kb-driver-strip h2 {
-    font-size: 1rem;
-    letter-spacing: 0;
+  .kb-metric-card:hover {
+    border-color: var(--kb-border-strong);
+    background: var(--hover);
   }
 
-  .kb-driver-links,
-  .kb-architecture-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1.2rem;
+  .kb-metric-card:focus-visible {
+    outline-offset: -3px;
   }
 
-  .kb-driver-links a,
-  .kb-architecture-links a {
-    display: inline-flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    min-height: 2.75rem;
-    color: var(--sl-color-accent-high);
-    font-size: 0.92rem;
-    font-weight: 620;
-    text-decoration: none;
+  .kb-metric-label {
+    grid-column: 1 / -1;
+    color: var(--text-2);
+    font-size: 0.8125rem;
+    font-weight: 500;
   }
 
-  .kb-driver-links a:hover,
-  .kb-architecture-links a:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
+  .kb-metric-num {
+    font-family: var(--font-display);
+    font-size: clamp(1.75rem, 2.8vw, 2.4rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    color: var(--text);
   }
 
-  .kb-driver-count {
-    color: var(--sl-color-gray-3);
-    font-size: 0.8rem;
+  .kb-metric-go {
+    color: var(--accent);
+    font-size: 1.15rem;
+    line-height: 1;
   }
 
-  .kb-architecture {
-    display: grid;
-    grid-template-columns: minmax(0, 0.65fr) minmax(0, 1.35fr);
-    gap: 1.15rem 2.5rem;
-    align-items: center;
-    padding: clamp(1rem, 3vw, 2.25rem);
-    border: 1px solid var(--kb-border);
-    border-radius: 1.25rem;
-    background: var(--kb-surface);
-  }
-
-  .kb-architecture-intro p {
-    max-width: 26ch;
-    margin: 0.6rem 0 0.3rem;
-    color: var(--sl-color-gray-3);
-    line-height: 1.7;
-  }
-
-  @media (max-width: 49.99rem) {
-    .kb-hero-grid {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 1.5rem;
-      padding-block: 0.75rem 0;
-    }
-    .kb-hero-title { font-size: clamp(2.05rem, 10.6vw, 4.2rem); }
-    .kb-hero-title br { display: none; }
-    .kb-cover-date { margin-top: 0.7rem; }
-    .kb-cover-plate img { max-height: 18rem; background: #eceae8; }
-
-    .kb-metric-bento {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .kb-architecture {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
+  /* ── Section Headers ── */
   .kb-section-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    margin-bottom: 0.85rem;
+    gap: 0.6rem;
+    margin-bottom: 1.1rem;
   }
 
   .kb-section-title-row {
@@ -869,53 +890,95 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
 
   .kb-home h2 {
     margin: 0;
-    font-size: clamp(1.7rem, 3.2vw, 2.65rem);
-    line-height: 1.25;
-    color: var(--sl-color-white);
+    font-size: clamp(1.4rem, 3.2vw, 1.85rem);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.22;
+    color: var(--text);
     scroll-margin-top: calc(var(--sl-nav-height, 3.5rem) + 1.25rem);
-    transition: color 0.25s ease;
+    transition: color 0.25s var(--ease-out-quart);
   }
 
   .kb-home h2.is-jump-flash {
-    color: var(--kb-accent);
+    color: var(--accent);
   }
 
   .kb-count-pill {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 0.04rem 0.46rem;
-    border-radius: 999px;
-    background: var(--kb-project-soft);
-    color: var(--kb-accent);
-    font-family: var(--sl-font-mono);
-    font-size: 0.82rem;
-    font-weight: 700;
+    margin-left: 0.25rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-2);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     vertical-align: middle;
   }
 
-  .kb-catalog-layout { display: grid; gap: 1.25rem; }
-  .kb-catalog-results { min-width: 0; }
-  .kb-filter-bar:not([hidden]) {
-    align-self: start;
-    display: grid;
-    gap: 0.55rem;
+  :global(:root:not([data-theme='light'])) .kb-count-pill {
+    background: rgba(255, 255, 255, 0.09);
   }
-  .kb-filter-label { color: var(--sl-color-gray-3); font-size: 0.85rem; font-weight: 650; }
-  .kb-filter-group + .kb-filter-label { margin-top: 0.6rem; }
-  @media (min-width: 64rem) {
-    .kb-catalog-layout:has(.kb-filter-bar:not([hidden])) {
-      grid-template-columns: 13.5rem minmax(0, 1fr);
-      gap: 2rem;
-    }
-    .kb-filter-bar:not([hidden]) { padding-right: 1.3rem; border-right: 1px solid var(--kb-border); }
+
+  /* ── 3. Filter Panel + Project Cards ── */
+  .kb-catalog-layout {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  .kb-catalog-results {
+    min-width: 0;
+  }
+
+  .kb-filter-bar:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.1rem 1.25rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background: var(--surface);
+    box-shadow: var(--sh-card);
+  }
+
+  .kb-filter-section {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.85rem;
+  }
+
+  .kb-filter-section + .kb-filter-section {
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .kb-filter-label {
+    min-width: 4rem;
+    color: var(--text-3);
+    font-size: 0.78rem;
+    font-weight: 600;
   }
 
   .kb-filter-group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.35rem;
+  }
+
+  .kb-seg-group {
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+    gap: 2px;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-seg-group {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .kb-filter-chip,
@@ -923,17 +986,31 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   .kb-reset-filter {
     display: inline-flex;
     align-items: center;
-    gap: 0.26rem;
-    min-height: 2.1rem;
-    padding: 0.2rem 0.65rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-2);
+    gap: 0.28rem;
+    min-height: 2.15rem;
+    padding: 0.25rem 0.78rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.045);
+    color: var(--text-2);
     font: inherit;
-    font-size: var(--sl-text-xs);
+    font-size: 0.78rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: border-color 0.16s, color 0.16s, background 0.16s, transform 0.16s;
+    transition:
+      background-color 0.18s var(--ease-out-quart),
+      color 0.18s var(--ease-out-quart),
+      box-shadow 0.18s var(--ease-out-quart);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-filter-chip,
+  :global(:root:not([data-theme='light'])) .kb-filter-more,
+  :global(:root:not([data-theme='light'])) .kb-reset-filter {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .kb-seg-group .kb-filter-chip {
+    background: transparent;
   }
 
   .kb-filter-chip[hidden],
@@ -941,40 +1018,57 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     display: none;
   }
 
-  .kb-filter-chip:hover,
-  .kb-filter-chip.is-active {
-    border-color: var(--kb-accent);
+  .kb-filter-chip:hover {
+    color: var(--text);
+    background: rgba(0, 0, 0, 0.08);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-filter-chip:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  .kb-seg-group .kb-filter-chip.is-active {
+    background: var(--text);
+    color: var(--sl-color-black);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  }
+
+  .kb-tech-filters .kb-filter-chip.is-active {
     background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
+    color: var(--accent-link);
     font-weight: 600;
   }
 
   .kb-chip-count {
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
+    color: var(--text-3);
+    font-family: var(--mono);
     font-size: 0.86em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .kb-tech-filters .kb-filter-chip.is-active .kb-chip-count {
+    color: var(--accent-link);
   }
 
   .kb-filter-more,
   .kb-reset-filter {
-    border-style: dashed;
     background: transparent;
-    color: var(--sl-color-gray-3);
+    border: 1px solid var(--hairline);
+    color: var(--accent-link);
+    font-weight: 550;
   }
 
   .kb-filter-more:hover,
   .kb-reset-filter:hover {
-    border-color: var(--kb-accent);
-    color: var(--kb-accent);
+    border-color: var(--accent);
+    background: var(--sl-color-accent-low);
   }
 
-  /* ===========================
-     3. Project Hardware Cards
-     =========================== */
   .kb-project-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 23rem), 1fr));
-    gap: 0.95rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr));
+    gap: 1rem;
   }
 
   .kb-project[hidden] {
@@ -984,30 +1078,29 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   .kb-project {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
-    padding: clamp(1rem, 2vw, 1.5rem);
-    border: 1px solid var(--kb-border);
-    border-radius: 1.15rem;
-    background: var(--kb-surface);
-    box-shadow: var(--kb-shadow-sm);
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s ease;
-  }
-
-  .kb-project.is-pop-in {
-    animation: kbFadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--filter-idx, 0) * 35ms);
+    gap: 0.8rem;
+    padding: clamp(1.15rem, 2vw, 1.45rem);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: var(--sh-card);
+    transition:
+      border-color 0.2s var(--ease-out-quart),
+      background-color 0.2s var(--ease-out-quart),
+      box-shadow 0.2s var(--ease-out-quart);
   }
 
   .kb-project:hover {
-    border-color: color-mix(in srgb, var(--kb-accent) 65%, var(--kb-border));
-    background: color-mix(in srgb, var(--kb-surface) 93%, var(--kb-accent));
-    box-shadow: var(--kb-shadow-hover);
+    border-color: var(--kb-border-strong);
+    background: var(--hover);
+    box-shadow: var(--sh-lift);
   }
 
   .kb-project h3 {
     margin: 0;
-    font-size: clamp(1.2rem, 2vw, 1.55rem);
-    line-height: 1.36;
+    font-size: 1.15rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
   }
 
   .kb-project-heading {
@@ -1022,15 +1115,15 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.35rem;
     flex-shrink: 0;
   }
 
   .kb-project h3 a {
-    color: var(--sl-color-white);
+    color: var(--text);
     text-decoration: none;
-    font-weight: 700;
-    transition: color 0.16s ease;
+    font-weight: 650;
+    transition: color 0.16s var(--ease-out-quart);
   }
 
   .kb-project-primary-link::after,
@@ -1049,121 +1142,122 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
 
   .kb-project:has(.kb-project-primary-link:focus-visible),
   .kb-bento-card:has(.kb-bento-primary-link:focus-visible) {
-    border-color: var(--kb-accent);
-    outline: 2px solid var(--kb-accent);
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
   .kb-project h3 a:is(:hover, :focus-visible) {
-    color: var(--kb-accent);
+    color: var(--accent-link);
   }
 
   .kb-tier {
-    padding: 0.07rem 0.42rem;
-    border-radius: 999px;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-3);
-    font-size: 0.65rem;
-    font-weight: 700;
+    padding: 0.12rem 0.55rem;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-2);
+    font-size: 0.68rem;
+    font-weight: 600;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-tier {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .kb-tier.is-core {
-    border-color: color-mix(in srgb, var(--kb-accent) 45%, var(--kb-border));
-    background: var(--kb-project-soft);
-    color: var(--kb-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
   }
 
   .kb-sha {
-    color: var(--sl-color-gray-3);
-    font-size: 0.7rem;
-    font-family: var(--sl-font-mono);
+    color: var(--text-3);
+    font-size: 0.72rem;
+    font-family: var(--mono);
   }
 
-  /* Fixed 2-line project summary (stable height on hover, color-only feedback) */
   .kb-project-description {
     margin: 0;
-    color: var(--sl-color-gray-2);
-    font-size: 0.95rem;
-    line-height: 1.65;
+    color: var(--text-2);
+    font-size: 0.875rem;
+    line-height: 1.58;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    transition: color 0.18s ease;
-  }
-
-  .kb-project:is(:hover, :focus-within) .kb-project-description {
-    color: var(--sl-color-gray-1);
   }
 
   .kb-project-specs {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.35rem;
   }
 
   .kb-mini-spec {
     display: inline-flex;
     align-items: center;
-    gap: 0.24rem;
-    padding: 0.09rem 0.42rem;
-    border-radius: 0.28rem;
+    gap: 0.28rem;
+    padding: 0.16rem 0.52rem;
+    border-radius: var(--r-chip);
     background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-1);
-    font-family: var(--sl-font-mono);
-    font-size: 0.67rem;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-mini-spec em {
     font-style: normal;
-    font-family: var(--sl-font);
-    color: var(--sl-color-gray-3);
+    font-family: var(--font);
+    color: var(--text-3);
   }
 
   .kb-stack-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.26rem;
+    gap: 0.3rem;
   }
 
   .kb-card-tech {
     position: relative;
     z-index: 3;
-    padding: 0.09rem 0.42rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--sl-color-gray-3);
+    padding: 0.16rem 0.58rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.045);
+    color: var(--text-2);
     font: inherit;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    transition: background-color 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-card-tech {
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .kb-card-tech:hover,
   .kb-card-tech.is-active {
-    border-color: var(--kb-accent);
-    background: var(--kb-project-soft);
-    color: var(--kb-accent);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
   }
 
   .kb-tech-overflow {
     position: relative;
     z-index: 3;
-    padding: 0.08rem 0.36rem;
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 0.65rem;
+    padding: 0.14rem 0.48rem;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.045);
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.68rem;
   }
 
   .kb-project-related {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.28rem;
+    gap: 0.32rem;
   }
 
   .kb-rel-pill {
@@ -1171,20 +1265,21 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     z-index: 3;
     display: inline-flex;
     align-items: center;
-    gap: 0.24rem;
-    padding: 0.1rem 0.46rem;
-    border-radius: 0.32rem;
-    border: 1px solid color-mix(in srgb, var(--kb-type-color) 28%, var(--kb-border));
-    background: var(--kb-type-soft);
-    color: var(--kb-type-ink, var(--sl-color-gray-1));
-    font-size: 0.68rem;
-    font-weight: 600;
+    gap: 0.3rem;
+    padding: 0.15rem 0.56rem;
+    border-radius: var(--r-pill);
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    color: var(--text-2);
+    font-size: 0.71rem;
+    font-weight: 550;
     text-decoration: none;
-    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+    transition: border-color 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
   }
 
   .kb-rel-pill:hover {
-    border-color: var(--kb-type-color);
+    border-color: var(--accent);
+    color: var(--accent-link);
   }
 
   .kb-rel-dot {
@@ -1201,27 +1296,23 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     align-items: center;
     gap: 0.5rem;
     margin-top: auto;
-    padding-top: 0.48rem;
-    border-top: 1px solid var(--kb-border);
-    font-size: var(--sl-text-xs);
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--hairline);
+    font-size: 0.8rem;
   }
 
   .kb-read-cta {
     display: inline-flex;
     align-items: center;
-    gap: 0.22rem;
-    color: var(--kb-accent);
+    gap: 0.25rem;
+    color: var(--accent-link);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-cta-arrow {
     display: inline-block;
-    transition: transform 0.18s ease;
-  }
-
-  .kb-project:has(.kb-project-primary-link:is(:hover, :focus-visible)) .kb-read-cta {
-    text-decoration: underline;
-    text-underline-offset: 0.18em;
+    transition: transform 0.18s var(--ease-out-quart);
   }
 
   .kb-project:has(.kb-project-primary-link:is(:hover, :focus-visible)) .kb-cta-arrow {
@@ -1231,114 +1322,270 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   .kb-project-ext {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.7rem;
   }
 
   .kb-project-ext a {
     position: relative;
     z-index: 3;
-    padding: 0.14rem 0.34rem;
-    margin: -0.14rem -0.34rem;
-    border-radius: 0.3rem;
+    padding: 0.15rem 0.35rem;
+    margin: -0.15rem -0.35rem;
+    border-radius: var(--r-chip);
   }
 
   .kb-project-links a {
-    color: var(--kb-accent);
+    color: var(--text-2);
     text-decoration: none;
-    font-weight: 600;
+    font-weight: 500;
+    transition: color 0.15s var(--ease-out-quart);
   }
 
   .kb-project-links a.kb-muted-link {
-    color: var(--sl-color-gray-3);
-    font-weight: 500;
+    color: var(--text-3);
   }
 
   .kb-project-links a:hover {
-    color: var(--kb-accent);
+    color: var(--accent-link);
     text-decoration: underline;
-    text-underline-offset: 0.18em;
+    text-underline-offset: 0.16em;
   }
 
   .kb-empty-filter {
     margin: 0.75rem 0 0;
-    padding: 0.85rem;
-    border: 1px dashed var(--kb-border);
-    border-radius: 0.6rem;
-    background: var(--kb-surface);
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-sm);
+    padding: 1.5rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background: var(--surface);
+    color: var(--text-3);
+    font-size: 0.88rem;
     text-align: center;
   }
 
-  /* ===========================
-     4. Cross-Project Bento Library
-     =========================== */
+  /* ── 4. Unified Driver Guides Panel ── */
+  .kb-driver-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    padding: 1.05rem 1.4rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background: var(--surface);
+    box-shadow: var(--sh-card);
+  }
+
+  .kb-driver-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.75rem;
+  }
+
+  .kb-home .kb-driver-strip h2 {
+    font-size: 1rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+  }
+
+  .kb-driver-sub {
+    color: var(--text-3);
+    font-size: 0.82rem;
+  }
+
+  .kb-driver-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+  }
+
+  .kb-driver-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    color: var(--accent-link);
+    font-size: 0.875rem;
+    font-weight: 550;
+    text-decoration: none;
+  }
+
+  .kb-driver-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.16em;
+  }
+
+  .kb-driver-count {
+    padding: 0.08rem 0.45rem;
+    border-radius: var(--r-pill);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 6. Architecture Section + Apple Liquid Glass Colored CTA ── */
+  .kb-architecture {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 1.15rem;
+    align-items: stretch;
+  }
+
+  .kb-architecture-cta {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: clamp(1.5rem, 3.2vw, 2.25rem);
+    border-radius: var(--r-hero);
+    background: var(--grad-cta);
+    box-shadow: var(--sh-cta);
+    color: #ffffff;
+  }
+
+  .kb-cta-orb {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+  }
+
+  .kb-cta-orb--a {
+    width: 240px;
+    height: 240px;
+    background: rgba(255, 255, 255, 0.2);
+    filter: blur(46px);
+    top: -80px;
+    right: -40px;
+  }
+
+  .kb-cta-orb--b {
+    width: 190px;
+    height: 190px;
+    background: rgba(120, 80, 255, 0.5);
+    filter: blur(50px);
+    bottom: -85px;
+    left: 10%;
+  }
+
+  .kb-architecture-intro {
+    position: relative;
+    z-index: 1;
+  }
+
+  .kb-cta-eyebrow {
+    display: block;
+    margin-bottom: 0.55rem;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: rgba(255, 255, 255, 0.76);
+  }
+
+  .kb-home .kb-architecture-intro h2 {
+    color: #ffffff;
+    font-size: clamp(1.35rem, 2.6vw, 1.7rem);
+  }
+
+  .kb-architecture-intro p {
+    margin: 0.65rem 0 0;
+    color: rgba(255, 255, 255, 0.84);
+    font-size: 0.9rem;
+    line-height: 1.62;
+  }
+
+  .kb-architecture-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1.35rem;
+  }
+
+  .kb-glass-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.65rem;
+    padding: 0 1.05rem;
+    border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 550;
+    text-decoration: none;
+    transition: background-color 0.18s var(--ease-out-quart), border-color 0.18s var(--ease-out-quart);
+  }
+
+  .kb-glass-chip:hover {
+    background: rgba(255, 255, 255, 0.26);
+    border-color: rgba(255, 255, 255, 0.38);
+  }
+
+  /* ── 7. Cross-Project Knowledge Library ── */
   .kb-library-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem;
-    margin-bottom: 0.85rem;
+    gap: 0.75rem;
+    margin-bottom: 1.1rem;
   }
 
+  /* Apple Segmented Pill Control */
   .kb-tabs:not([hidden]) {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 0.28rem;
-    padding: 0.24rem;
-    border-radius: 0.65rem;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface);
-    box-shadow: var(--kb-shadow-sm);
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-tabs:not([hidden]) {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .kb-tabs button {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.35rem;
     min-height: 2.25rem;
-    padding: 0.28rem 0.64rem;
-    border: 1px solid transparent;
-    border-radius: 0.45rem;
+    padding: 0.28rem 0.85rem;
+    border: 0;
+    border-radius: var(--r-pill);
     background: transparent;
-    color: var(--sl-color-gray-2);
+    color: var(--text-2);
     font: inherit;
-    font-size: var(--sl-text-xs);
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.16s;
+    transition:
+      background-color 0.22s var(--ease-out-quart),
+      color 0.22s var(--ease-out-quart),
+      box-shadow 0.22s var(--ease-out-quart);
   }
 
   .kb-tabs button:hover {
-    color: var(--sl-color-gray-1);
+    color: var(--text);
   }
 
   .kb-tabs button[aria-selected='true'] {
-    background: var(--kb-project-soft);
-    border-color: var(--kb-border);
-    color: var(--sl-color-accent-high);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   }
 
-  .kb-tab-dot,
   .kb-tab-badge {
     pointer-events: none;
-  }
-
-  .kb-tab-dot {
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 50%;
-    background: var(--kb-type-color);
-  }
-
-  .kb-tab-badge {
-    padding: 0.03rem 0.32rem;
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 0.66rem;
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-category[role='tabpanel'] h3 {
@@ -1346,7 +1593,7 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   }
 
   .kb-library-section.is-all-view .kb-category {
-    margin-bottom: 1.35rem;
+    margin-bottom: 1.75rem;
   }
 
   .kb-library-section.is-all-view .kb-category:last-child {
@@ -1354,32 +1601,17 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   }
 
   .kb-library-section.is-all-view .kb-category h3 {
-    display: flex;
-    align-items: center;
-    gap: 0.42rem;
-    margin: 0 0 0.55rem;
-    font-size: 0.86rem;
-    font-weight: 700;
-    color: var(--sl-color-gray-2);
-  }
-
-  .kb-library-section.is-all-view .kb-category h3::before {
-    content: "";
-    width: 0.46rem;
-    height: 0.46rem;
-    border-radius: 50%;
-    background: var(--kb-type-color);
-    flex-shrink: 0;
-  }
-
-  .kb-category:not([hidden]) .kb-bento-list {
-    animation: kbFadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    margin: 0 0 0.75rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-3);
+    letter-spacing: 0.02em;
   }
 
   .kb-bento-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20.5rem), 1fr));
-    gap: 0.82rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 0.9rem;
   }
 
   #kb-panel-troubleshooting .kb-bento-list {
@@ -1389,102 +1621,114 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
   .kb-bento-card {
     display: flex;
     flex-direction: column;
-    gap: 0.44rem;
-    padding: 0.85rem 1rem;
-    border-radius: 1.15rem;
-    border: 1px solid var(--kb-border);
-    border-top: 2px solid var(--kb-type-color);
-    background: var(--kb-surface);
-    box-shadow: var(--kb-shadow-sm);
-    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s ease;
+    gap: 0.55rem;
+    padding: 1.15rem 1.25rem;
+    border-radius: var(--r-card);
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    box-shadow: var(--sh-card);
+    transition:
+      border-color 0.2s var(--ease-out-quart),
+      background-color 0.2s var(--ease-out-quart),
+      box-shadow 0.2s var(--ease-out-quart);
   }
 
   .kb-bento-card:hover {
-    border-color: color-mix(in srgb, var(--kb-type-color) 62%, var(--kb-border));
-    border-top-color: var(--kb-type-color);
-    background: color-mix(in srgb, var(--kb-surface) 93%, var(--kb-type-color));
-    box-shadow: var(--kb-shadow-hover);
+    border-color: var(--kb-border-strong);
+    background: var(--hover);
+    box-shadow: var(--sh-lift);
   }
 
   .kb-bento-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.42rem;
-    font-size: 0.68rem;
+    gap: 0.45rem;
+    font-size: 0.72rem;
   }
 
   .kb-bento-badges {
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.35rem;
   }
 
   .kb-bento-code {
-    padding: 0.06rem 0.4rem;
-    border-radius: 0.26rem;
-    background: var(--kb-type-soft);
-    color: var(--kb-type-color);
-    font-family: var(--sl-font-mono);
-    font-weight: 700;
+    padding: 0.1rem 0.5rem;
+    border-radius: var(--r-chip);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 650;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-bento-code {
+    background: rgba(255, 255, 255, 0.09);
   }
 
   .kb-bento-meta {
     display: inline-flex;
     align-items: center;
-    gap: 0.26rem;
-    padding: 0.06rem 0.42rem;
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-2);
-    font-family: var(--sl-font-mono);
-    font-size: 0.65rem;
-    font-weight: 600;
+    gap: 0.28rem;
+    padding: 0.1rem 0.55rem;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.045);
+    color: var(--text-2);
+    font-size: 0.68rem;
+    font-weight: 550;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-bento-meta {
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .kb-bento-meta.is-danger {
-    background: var(--kb-troubleshooting-soft);
-    color: var(--kb-troubleshooting);
+    background: var(--heat-bg);
+    color: var(--heat);
+    font-weight: 650;
   }
 
   .kb-danger-pulse {
-    width: 0.38rem;
-    height: 0.38rem;
+    width: 0.36rem;
+    height: 0.36rem;
     border-radius: 50%;
-    background: var(--kb-troubleshooting);
-    animation: kbPulseSoft 1.8s ease-in-out infinite;
+    background: var(--heat);
   }
 
   .kb-bento-stats {
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-bento-title {
     margin: 0;
-    font-size: 1.06rem;
-    line-height: 1.38;
+    font-size: 1.04rem;
+    line-height: 1.4;
+    letter-spacing: -0.012em;
   }
 
   .kb-bento-title a {
     display: inline-flex;
     align-items: center;
-    gap: 0.28rem;
-    color: var(--sl-color-white);
+    gap: 0.3rem;
+    color: var(--text);
     text-decoration: none;
-    font-weight: 700;
-    transition: color 0.16s ease;
+    font-weight: 650;
+    transition: color 0.16s var(--ease-out-quart);
   }
 
   .kb-bento-title a:is(:hover, :focus-visible) {
-    color: var(--kb-accent);
+    color: var(--accent-link);
   }
 
   .kb-bento-arrow {
-    color: var(--kb-type-color);
+    color: var(--accent);
     opacity: 0;
     transform: translateX(-4px);
-    transition: opacity 0.18s ease, transform 0.18s ease;
+    transition: opacity 0.18s var(--ease-out-quart), transform 0.18s var(--ease-out-quart);
   }
 
   .kb-bento-card:has(.kb-bento-primary-link:is(:hover, :focus-visible)) .kb-bento-arrow {
@@ -1494,33 +1738,27 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
 
   .kb-bento-desc {
     margin: 0;
-    color: var(--sl-color-gray-2);
-    font-size: 0.9rem;
-    line-height: 1.65;
+    color: var(--text-2);
+    font-size: 0.85rem;
+    line-height: 1.58;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    transition: color 0.18s ease;
   }
 
-  .kb-bento-card:is(:hover, :focus-within) .kb-bento-desc {
-    color: var(--sl-color-gray-1);
-  }
-
-  /* Animated Telemetry Evidence Bar */
   .kb-bento-meter {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    margin-top: 0.08rem;
+    gap: 0.55rem;
+    margin-top: 0.15rem;
   }
 
   .kb-bento-meter-track {
     flex: 1;
     height: 4px;
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
+    border-radius: var(--r-pill);
+    background: var(--track);
     overflow: hidden;
   }
 
@@ -1528,150 +1766,148 @@ const driverEvidenceHref = `${withBase('/evidence/')}?cat=${encodeURIComponent('
     display: block;
     height: 100%;
     width: var(--meter-w, 30%);
-    border-radius: 999px;
-    background: linear-gradient(90deg, var(--kb-type-color), var(--kb-accent));
-    transform-origin: left center;
-    animation: kbMeterGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  }
-
-  @keyframes kbMeterGrow {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
+    border-radius: var(--r-pill);
+    background: var(--accent);
   }
 
   .kb-bento-meter-num {
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 0.66rem;
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
-  /* Animated Diagnostic Scanner Strip */
   .kb-phase-strip {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.26rem;
+    gap: 0.3rem;
   }
 
   .kb-phase-pill {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.1rem 0.4rem;
-    border-radius: 0.3rem;
-    border: 1px solid var(--kb-border);
+    gap: 0.25rem;
+    padding: 0.14rem 0.52rem;
+    border-radius: var(--r-pill);
     background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-2);
-    font-size: 0.66rem;
-    animation: kbStepBeacon 3.4s ease-in-out infinite;
-    animation-delay: calc(var(--phase-idx) * 0.52s);
-    transition: border-color 0.18s calc(var(--phase-idx) * 35ms), color 0.18s calc(var(--phase-idx) * 35ms);
-  }
-
-  .kb-bento-card:hover .kb-phase-pill {
-    border-color: color-mix(in srgb, var(--kb-type-color) 45%, var(--kb-border));
-    color: var(--sl-color-gray-1);
+    color: var(--text-2);
+    font-size: 0.7rem;
+    font-weight: 500;
   }
 
   .kb-phase-pill b {
-    color: var(--kb-type-color);
-    font-family: var(--sl-font-mono);
-    font-size: 0.62rem;
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    font-variant-numeric: tabular-nums;
   }
 
-  /* Compact Fixed-Height Root Cause & Locator Strip */
   .kb-ts-digest {
     display: flex;
     flex-direction: column;
-    gap: 0.26rem;
-    padding: 0.44rem 0.56rem;
-    border-radius: 0.48rem;
-    border: 1px solid var(--kb-border);
+    gap: 0.36rem;
+    padding: 0.65rem 0.78rem;
+    border-radius: var(--r-thumb);
     background: var(--kb-surface-elevated);
-    transition: border-color 0.18s ease;
-  }
-
-  .kb-bento-card:is(:hover, :focus-within) .kb-ts-digest {
-    border-color: color-mix(in srgb, var(--kb-type-color) 42%, var(--kb-border));
   }
 
   .kb-ts-digest-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
-    gap: 0.38rem;
+    gap: 0.45rem;
   }
 
   .kb-ts-digest-key {
-    padding: 0.04rem 0.34rem;
-    border-radius: 0.24rem;
-    font-size: 0.64rem;
-    font-weight: 700;
+    padding: 0.08rem 0.42rem;
+    border-radius: var(--r-chip);
+    font-size: 0.66rem;
+    font-weight: 650;
     line-height: 1.3;
     white-space: nowrap;
   }
 
   .kb-ts-digest-row.is-cause .kb-ts-digest-key {
-    background: var(--kb-troubleshooting-soft);
-    color: var(--kb-troubleshooting-ink);
+    background: var(--heat-bg);
+    color: var(--heat);
   }
 
   .kb-ts-digest-row.is-locate .kb-ts-digest-key {
-    background: var(--kb-project-soft);
-    color: var(--kb-project-ink);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
   }
 
   .kb-ts-digest-val {
     margin: 0;
-    color: var(--sl-color-gray-2);
-    font-size: 0.74rem;
-    line-height: 1.46;
+    color: var(--text-body);
+    font-size: 0.78rem;
+    line-height: 1.48;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    transition: color 0.18s ease;
-  }
-
-  .kb-bento-card:is(:hover, :focus-within) .kb-ts-digest-val {
-    color: var(--sl-color-gray-1);
   }
 
   .kb-bento-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.28rem;
+    gap: 0.32rem;
     margin-top: auto;
-    padding-top: 0.36rem;
-    border-top: 1px dashed var(--kb-border);
+    padding-top: 0.6rem;
+    border-top: 1px solid var(--hairline);
   }
 
   .kb-proj-mini-tag {
     position: relative;
     z-index: 3;
-    padding: 0.06rem 0.4rem;
-    border-radius: 0.26rem;
-    background: var(--kb-project-soft);
-    color: var(--kb-accent);
-    font-family: var(--sl-font-mono);
-    font-size: 0.66rem;
-    font-weight: 600;
+    padding: 0.12rem 0.56rem;
+    border-radius: var(--r-pill);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    font-weight: 550;
     text-decoration: none;
-    transition: background-color 0.15s, color 0.15s;
+    transition: background-color 0.15s var(--ease-out-quart);
   }
 
   .kb-proj-mini-tag:hover {
-    text-decoration: underline;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 54rem) {
+    .kb-hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.75rem;
+      padding-block: 0.75rem 0;
+    }
+
+    .kb-hero-title br {
+      display: none;
+    }
+
+    .kb-cover-plate img {
+      max-height: 18rem;
+    }
+
+    .kb-metric-bento {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .kb-architecture {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   @media (pointer: coarse) {
-    .kb-action :global(kbd) { display: none; }
+    .kb-action :global(kbd) {
+      display: none;
+    }
+
     .kb-tabs button,
     .kb-filter-chip,
     .kb-filter-more,

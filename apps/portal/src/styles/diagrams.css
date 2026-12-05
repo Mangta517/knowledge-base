@@ -1,66 +1,66 @@
-/* ===========================
-   Mermaid Progressive & Lightbox
-   =========================== */
+/* ════════════════════════════════════════════════════════════════
+   Mermaid Progressive Surfaces & Liquid Glass Lightbox Overlay
+   ════════════════════════════════════════════════════════════════ */
+
 .kb-mermaid-wrap {
   position: relative;
-  margin: 1.35rem 0;
-  padding: 0.95rem 1rem;
-  border-radius: 0.75rem;
-  border: 1px solid var(--kb-border);
-  background-color: var(--kb-canvas-bg);
-  background-image: radial-gradient(var(--kb-canvas-dot) 1px, transparent 1px);
-  background-size: 20px 20px;
-  box-shadow: var(--kb-shadow-sm);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  margin: 1.5rem 0;
+  padding: 1.1rem 1.2rem;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  box-shadow: var(--sh-card);
+  transition: border-color 0.2s var(--ease-out-quart), box-shadow 0.2s var(--ease-out-quart);
 }
 
 .kb-mermaid-wrap:hover {
   border-color: var(--kb-border-strong);
-  box-shadow: var(--kb-shadow-hover);
-}
-
-.kb-mermaid-wrap[data-rendered='1'] .kb-mermaid-stage svg {
-  animation: kbFadeSlideUp 0.28s ease-out;
+  box-shadow: var(--sh-lift);
 }
 
 .kb-mermaid-toolbar:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.45rem;
-  margin-bottom: 0.55rem;
+  gap: 0.5rem;
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.85rem;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .kb-mermaid-caption {
-  color: var(--sl-color-gray-3);
-  font-size: 0.74rem;
-  font-family: var(--sl-font-mono);
+  color: var(--text-3);
+  font-size: 0.76rem;
   font-weight: 500;
 }
 
 .kb-mermaid-actions {
   display: inline-flex;
-  gap: 0.35rem;
+  gap: 0.38rem;
   margin-left: auto;
 }
 
 .kb-mmd-btn {
-  padding: 0.22rem 0.6rem;
-  border: 1px solid var(--kb-border);
-  border-radius: 0.4rem;
-  background: var(--kb-surface);
-  color: var(--sl-color-gray-2);
+  min-height: 2rem;
+  padding: 0.2rem 0.72rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--kb-surface-elevated);
+  color: var(--text-2);
   font: inherit;
-  font-size: var(--sl-text-xs);
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 550;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition:
+    background-color 0.15s var(--ease-out-quart),
+    border-color 0.15s var(--ease-out-quart),
+    color 0.15s var(--ease-out-quart);
 }
 
 .kb-mmd-btn:hover {
-  border-color: var(--kb-accent);
-  background: var(--kb-project-soft);
-  color: var(--kb-project-ink);
+  border-color: var(--kb-border-strong);
+  background: var(--surface);
+  color: var(--accent-link);
 }
 
 .kb-mermaid-stage {
@@ -77,44 +77,71 @@
 
 .kb-mermaid-fallback {
   margin: 0;
-  padding: 0.65rem 0.8rem;
+  padding: 0.8rem 1rem;
   text-align: left;
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-xs);
-  color: var(--sl-color-gray-2);
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--text-2);
   overflow-x: auto;
 }
 
 .kb-mermaid-error {
   margin: 0;
   text-align: left;
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-text-sm);
-  color: var(--kb-troubleshooting);
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  color: var(--heat);
 }
 
+/* Modal Lightbox Overlay — Liquid Glass Materialize + Two-Layer Overlay Shadow */
 .kb-mermaid-dialog {
-  width: min(94vw, 82rem);
+  width: min(94vw, 80rem);
   height: min(88vh, 54rem);
   max-width: 94vw;
   max-height: 88vh;
   margin: auto;
   padding: 0;
-  border: 1px solid var(--kb-border);
-  border-radius: 0.85rem;
-  background: var(--kb-surface);
-  color: var(--sl-color-white);
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-panel);
+  background: var(--kb-glass-surface);
+  color: var(--text);
+  box-shadow: var(--sh-overlay);
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  transition:
+    opacity 0.36s var(--ease-spring),
+    transform 0.36s var(--ease-spring),
+    overlay 0.36s allow-discrete,
+    display 0.36s allow-discrete;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .kb-mermaid-dialog {
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
 }
 
 .kb-mermaid-dialog[open] {
   display: flex;
   flex-direction: column;
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  .kb-mermaid-dialog[open] {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
 }
 
 .kb-mermaid-dialog::backdrop {
-  background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.25s var(--ease-out-quart);
 }
 
 .kb-mmd-dialog-bar {
@@ -122,37 +149,40 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.65rem 0.95rem;
-  border-bottom: 1px solid var(--kb-border);
-  background: var(--kb-surface-elevated);
+  gap: 0.6rem;
+  padding: 0.78rem 1.15rem;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--kb-glass-bg);
 }
 
 .kb-mmd-dialog-hint {
-  color: var(--sl-color-gray-3);
-  font-size: var(--sl-text-xs);
+  color: var(--text-2);
+  font-size: 0.8rem;
 }
 
 .kb-mmd-dialog-controls {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .kb-mmd-dialog-controls button {
-  padding: 0.24rem 0.62rem;
-  border: 1px solid var(--kb-border);
-  border-radius: 0.38rem;
-  background: var(--kb-surface);
-  color: var(--sl-color-gray-1);
+  min-height: 2.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
   font: inherit;
-  font-size: var(--sl-text-xs);
+  font-size: 0.8rem;
+  font-weight: 550;
   cursor: pointer;
+  transition: border-color 0.16s var(--ease-out-quart), color 0.16s var(--ease-out-quart);
 }
 
 .kb-mmd-dialog-controls button:hover {
-  border-color: var(--kb-accent);
-  color: var(--kb-accent);
+  border-color: var(--accent);
+  color: var(--accent-link);
 }
 
 .kb-mmd-dialog-canvas {
@@ -164,10 +194,8 @@
   cursor: grab;
   user-select: none;
   touch-action: none;
-  padding: 1rem;
-  background-color: var(--kb-canvas-bg);
-  background-image: radial-gradient(var(--kb-canvas-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
+  padding: 1.25rem;
+  background-color: var(--surface);
 }
 
 .kb-mmd-dialog-canvas.is-dragging {
