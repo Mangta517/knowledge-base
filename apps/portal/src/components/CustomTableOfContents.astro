@@ -45,7 +45,7 @@ function shortTitle(title: string, id: string, type: string): string {
 {doc && neighbors.length > 0 && (
   <aside class="kb-local-net" aria-label="局部知识网络" data-local-net>
     <div class="kb-local-net-head">
-      <h2>脉络 · {neighbors.length}</h2>
+      <h2>相关文档</h2>
       <a
         class="kb-local-net-jump"
         href={`${withBase('/graph/')}?node=${encodeURIComponent(doc.id)}`}
@@ -55,7 +55,9 @@ function shortTitle(title: string, id: string, type: string): string {
       </a>
     </div>
 
-    <div class="kb-mini-graph-box">
+    <details class="kb-local-visual">
+      <summary>查看局部关系图</summary>
+      <div class="kb-mini-graph-box">
       <svg viewBox={`0 0 ${svgW} ${svgH}`} aria-label={`${doc.title} 的局部关联微图谱`}>
         <ellipse cx={cx} cy={cy} rx={rx} ry={ry} class="kb-mini-orbit" aria-hidden="true" />
         <g aria-hidden="true">
@@ -102,7 +104,8 @@ function shortTitle(title: string, id: string, type: string): string {
           </a>
         ))}
       </svg>
-    </div>
+      </div>
+    </details>
 
     <ul class="kb-local-net-list">
       {neighbors.slice(0, 8).map((n) => (

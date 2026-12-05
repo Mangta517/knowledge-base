@@ -1,0 +1,301 @@
+:root {
+  /* Scheme C: Long-form Engineering Editorial Typography
+     - Display / Headings: Plus Jakarta Sans + Noto Sans SC Variable
+     - Prose / Tables:     Source Sans 3 + Noto Sans SC Variable
+     - Editorial / Notes:  Source Sans 3 + LXGW WenKai Screen (GB simplified screen-tuned)
+     - Code / Specs:       Maple Mono + CJK sans/mono fallbacks (prevents NSimSun bitmap fallback on Windows) */
+  --kb-font-sans: "Source Sans 3 Variable", "Noto Sans SC Variable", "Source Han Sans SC",
+    "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --kb-font-display: "Plus Jakarta Sans Variable", "Noto Sans SC Variable", "Source Han Sans SC",
+    "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --kb-font-editorial: "Source Sans 3 Variable", "LXGW WenKai Screen", "LXGW WenKai GB Screen",
+    "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
+
+  --sl-font: var(--kb-font-sans);
+  --sl-font-system: var(--kb-font-sans);
+  --sl-font-mono: "Maple Mono", "Maple Mono NF CN", "Maple Mono CN", "Sarasa Mono SC",
+    "JetBrains Mono", "Cascadia Code", "Noto Sans SC Variable", "Source Han Sans SC",
+    "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", ui-monospace, monospace;
+}
+
+/* Softened Slate Dark Mode (scoped strictly to dark mode so it never overrides light-mode Starlight grays) */
+:root:not([data-theme='light']) {
+  --sl-color-white: #f8fafc;
+  --sl-color-gray-1: #eef3fb;
+  --sl-color-gray-2: #cbd7eb;
+  --sl-color-gray-3: #a6b4cc;
+  --sl-color-gray-4: #647899;
+  --sl-color-gray-5: #2b3c5a;
+  --sl-color-gray-6: #1b273d;
+  --sl-color-black: #131c2e;
+
+  --sl-color-bg: #151922;
+  --sl-color-bg-nav: var(--kb-shell);
+  --sl-color-bg-sidebar: var(--kb-shell);
+  --sl-color-bg-inline-code: #23324d;
+  --sl-color-hairline-light: #273754;
+  --sl-color-hairline: #1e2c45;
+  --sl-color-accent-low: #10354f;
+  --sl-color-accent: #90bdff;
+  --sl-color-accent-high: #b9d5ff;
+
+  --kb-page-bg: #151922;
+  --kb-shell: #181d26;
+  --kb-surface: #1e2531;
+  --kb-surface-glass: var(--kb-surface);
+  --kb-surface-elevated: #283242;
+  --kb-surface-soft: rgba(34, 49, 76, 0.65);
+  --kb-card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --kb-canvas-bg: #162238;
+  --kb-canvas-dot: rgba(56, 189, 248, 0.16);
+  --kb-border: #354052;
+  --kb-border-strong: #3d5680;
+  --kb-shadow-sm: 0 1px 2px rgba(8, 18, 38, 0.07);
+  --kb-shadow-hover: 0 5px 14px rgba(8, 18, 38, 0.1);
+
+  --kb-accent: #90bdff;
+  --kb-project-soft: rgba(56, 189, 248, 0.16);
+  --kb-project-ink: #bae6fd;
+  --kb-topic: #34d399;
+  --kb-topic-soft: rgba(52, 211, 153, 0.16);
+  --kb-topic-ink: #a7f3d0;
+  --kb-adr: #fbbf24;
+  --kb-adr-soft: rgba(251, 191, 36, 0.16);
+  --kb-adr-ink: #fde68a;
+  --kb-troubleshooting: #fb7185;
+  --kb-troubleshooting-soft: rgba(251, 113, 133, 0.18);
+  --kb-troubleshooting-ink: #fecdd3;
+  --kb-synthesis: #a78bfa;
+  --kb-synthesis-soft: rgba(167, 139, 250, 0.18);
+  --kb-synthesis-ink: #ddd6fe;
+
+  --kb-orb-primary: rgba(56, 189, 248, 0.17);
+  --kb-orb-warm: rgba(251, 191, 36, 0.1);
+  --kb-orb-mint: rgba(52, 211, 153, 0.12);
+  --kb-orb-iris: rgba(167, 139, 250, 0.12);
+  --kb-grid-minor-color: rgba(148, 163, 184, 0.055);
+  --kb-grid-major-color: rgba(56, 189, 248, 0.11);
+  --kb-grid-cross-color: rgba(56, 189, 248, 0.28);
+  --kb-grid-dot-color: rgba(148, 163, 184, 0.18);
+  --kb-art-line-color: rgba(148, 163, 184, 0.14);
+  --kb-art-accent-color: rgba(56, 189, 248, 0.26);
+  --kb-art-pulse-color: rgba(56, 189, 248, 0.78);
+  --kb-art-via-fill: #131c2e;
+
+  /* C Source Code Syntax Palette (Dark Slate) */
+  --kb-c-bg: #101828;
+  --kb-c-bar: #162238;
+  --kb-c-gutter: #647899;
+  --kb-c-hl-bg: rgba(56, 189, 248, 0.12);
+  --kb-c-hl-bar: #38bdf8;
+  --kb-c-kw: #c084fc;
+  --kb-c-type: #38bdf8;
+  --kb-c-pp: #fb923c;
+  --kb-c-fn: #60a5fa;
+  --kb-c-macro: #fbbf24;
+  --kb-c-num: #f472b6;
+  --kb-c-str: #34d399;
+  --kb-c-cmt: #7a8fa8;
+  --kb-c-op: #94a3b8;
+
+}
+
+/* Light appearance and the default blueprint backdrop. */
+:root[data-theme='light'] {
+  --sl-color-white: #0f172a;
+  --sl-color-gray-1: #0f172a;
+  --sl-color-gray-2: #2f3e52;
+  --sl-color-gray-3: #4b576b;
+  --sl-color-gray-4: #64748b;
+  --sl-color-gray-5: #bfd0e2;
+  --sl-color-gray-6: #e1ebf5;
+  --sl-color-gray-7: #f2f6fb;
+  --sl-color-black: #ffffff;
+
+  --sl-color-text: #1c2a3a;
+  --sl-color-bg: #f2f4f8;
+  --sl-color-bg-nav: var(--kb-shell);
+  --sl-color-bg-sidebar: var(--kb-shell);
+  --sl-color-bg-inline-code: #e1ecf7;
+  --sl-color-hairline-light: rgba(148, 179, 209, 0.44);
+  --sl-color-hairline: rgba(148, 179, 209, 0.56);
+  --sl-color-hairline-shade: rgba(148, 179, 209, 0.52);
+
+  --sl-color-accent-low: #dff1fe;
+  --sl-color-accent: #1759af;
+  --sl-color-accent-high: #184f97;
+
+  --kb-page-bg: #f2f4f8;
+  --kb-shell: #f8f9fb;
+  --kb-surface: #ffffff;
+  --kb-surface-glass: var(--kb-surface);
+  --kb-surface-elevated: #f2f5fa;
+  --kb-surface-soft: rgba(229, 239, 250, 0.82);
+  --kb-card-specular: inset 0 1px 0 rgba(255, 255, 255, 0.94);
+  --kb-canvas-bg: #f1f6fc;
+  --kb-canvas-dot: rgba(2, 132, 199, 0.17);
+  --kb-border: #dbe1ea;
+  --kb-border-strong: #8a9bb5;
+  --kb-shadow-sm: 0 1px 2px rgba(8, 18, 38, 0.07);
+  --kb-shadow-hover: 0 5px 14px rgba(8, 18, 38, 0.1);
+
+  --kb-accent: #1759af;
+  --kb-project-soft: #dff1fe;
+  --kb-project-ink: #075985;
+  --kb-topic: #087850;
+  --kb-topic-soft: #d1fae5;
+  --kb-topic-ink: #065f46;
+  --kb-adr: #915208;
+  --kb-adr-soft: #fef3c7;
+  --kb-adr-ink: #92400e;
+  --kb-troubleshooting: #bd2547;
+  --kb-troubleshooting-soft: #ffe4e6;
+  --kb-troubleshooting-ink: #9f1239;
+  --kb-synthesis: #7c3aed;
+  --kb-synthesis-soft: #ede9fe;
+  --kb-synthesis-ink: #5b21b6;
+
+  --kb-orb-primary: rgba(56, 189, 248, 0.3);
+  --kb-orb-warm: rgba(251, 191, 36, 0.24);
+  --kb-orb-mint: rgba(45, 212, 191, 0.22);
+  --kb-orb-iris: rgba(129, 140, 248, 0.18);
+  --kb-grid-minor-color: rgba(15, 76, 129, 0.058);
+  --kb-grid-major-color: rgba(2, 132, 199, 0.125);
+  --kb-grid-cross-color: rgba(2, 132, 199, 0.34);
+  --kb-grid-dot-color: rgba(120, 88, 48, 0.22);
+  --kb-art-line-color: rgba(30, 84, 136, 0.17);
+  --kb-art-accent-color: rgba(2, 132, 199, 0.32);
+  --kb-art-pulse-color: rgba(2, 132, 199, 0.82);
+  --kb-art-via-fill: #edf4fb;
+
+  /* C Source Code Syntax Palette (Sunlit Daylight Drafting Desk) */
+  --kb-c-bg: #f6f9fd;
+  --kb-c-bar: #eaf2fb;
+  --kb-c-gutter: #7c93ad;
+  --kb-c-hl-bg: rgba(2, 132, 199, 0.09);
+  --kb-c-hl-bar: #0284c7;
+  --kb-c-kw: #7c3aed;
+  --kb-c-type: #0369a1;
+  --kb-c-pp: #c2410c;
+  --kb-c-fn: #1d4ed8;
+  --kb-c-macro: #b45309;
+  --kb-c-num: #be185d;
+  --kb-c-str: #047857;
+  --kb-c-cmt: #64748b;
+  --kb-c-op: #475569;
+
+}
+
+/* Light Preset B: Sunlit Vellum Notebook (暖纸手记 — Pairs with LXGW WenKai) */
+:root[data-theme='light'][data-kb-backdrop='vellum'] {
+  --sl-color-bg: #f5f0e6;
+  --kb-shell: #faf6ee;
+  --sl-color-bg-nav: var(--kb-shell);
+  --sl-color-bg-sidebar: var(--kb-shell);
+  --sl-color-bg-inline-code: #ebe4d5;
+  --sl-color-hairline-light: rgba(176, 154, 124, 0.36);
+  --sl-color-hairline: rgba(176, 154, 124, 0.48);
+  --sl-color-hairline-shade: rgba(176, 154, 124, 0.44);
+
+  --kb-page-bg: linear-gradient(
+    152deg,
+    #f4ecdd 0%,
+    #f1e9da 34%,
+    #ebe7df 66%,
+    #e6efe6 100%
+  );
+  --kb-surface: #fffdfa;
+  --kb-surface-glass: var(--kb-surface);
+  --kb-surface-elevated: rgba(247, 242, 231, 0.9);
+  --kb-surface-soft: rgba(239, 232, 218, 0.85);
+  --kb-canvas-bg: #f8f4ea;
+  --kb-canvas-dot: rgba(180, 122, 42, 0.22);
+  --kb-border: rgba(176, 154, 124, 0.48);
+  --kb-border-strong: #b39b7a;
+  --kb-shadow-sm: 0 1px 2px rgba(8, 18, 38, 0.07);
+  --kb-shadow-hover: 0 5px 14px rgba(8, 18, 38, 0.1);
+
+  --kb-orb-primary: rgba(245, 158, 11, 0.24);
+  --kb-orb-warm: rgba(251, 146, 60, 0.18);
+  --kb-orb-mint: rgba(52, 211, 153, 0.19);
+  --kb-orb-iris: rgba(56, 189, 248, 0.16);
+  --kb-grid-minor-color: rgba(132, 98, 56, 0.06);
+  --kb-grid-major-color: rgba(168, 122, 62, 0.12);
+  --kb-grid-dot-color: rgba(138, 102, 54, 0.24);
+  --kb-art-line-color: rgba(138, 102, 54, 0.17);
+  --kb-art-accent-color: rgba(217, 119, 6, 0.3);
+  --kb-art-pulse-color: rgba(217, 119, 6, 0.8);
+  --kb-art-via-fill: #f6efe2;
+
+  --kb-c-bg: #faf6ec;
+  --kb-c-bar: #f2ead9;
+  --kb-c-gutter: #9a8567;
+  --kb-c-hl-bg: rgba(217, 119, 6, 0.1);
+  --kb-c-hl-bar: #d97706;
+}
+
+/* Light Preset C: Daylight Aurora Mist (晴空微光 — Airy Watercolor Studio) */
+:root[data-theme='light'][data-kb-backdrop='aurora'] {
+  --sl-color-bg: #edf4fb;
+  --kb-shell: #f5f9fe;
+  --sl-color-bg-nav: var(--kb-shell);
+  --sl-color-bg-sidebar: var(--kb-shell);
+  --sl-color-bg-inline-code: #e2edf9;
+  --sl-color-hairline-light: rgba(140, 174, 214, 0.42);
+  --sl-color-hairline: rgba(140, 174, 214, 0.54);
+  --sl-color-hairline-shade: rgba(140, 174, 214, 0.48);
+
+  --kb-page-bg: linear-gradient(
+    138deg,
+    #dceffa 0%,
+    #eae9fb 36%,
+    #dff5ee 70%,
+    #f6eee5 100%
+  );
+  --kb-surface: #fcfeff;
+  --kb-surface-glass: var(--kb-surface);
+  --kb-surface-elevated: rgba(242, 248, 255, 0.86);
+  --kb-surface-soft: rgba(230, 241, 253, 0.8);
+  --kb-canvas-bg: #f1f7fe;
+  --kb-canvas-dot: rgba(124, 58, 237, 0.16);
+  --kb-border: rgba(140, 174, 214, 0.54);
+  --kb-border-strong: #8ba8cf;
+  --kb-shadow-sm: 0 1px 2px rgba(8, 18, 38, 0.07);
+  --kb-shadow-hover: 0 5px 14px rgba(8, 18, 38, 0.1);
+
+  --kb-orb-primary: rgba(14, 165, 233, 0.32);
+  --kb-orb-warm: rgba(251, 191, 36, 0.22);
+  --kb-orb-mint: rgba(45, 212, 191, 0.28);
+  --kb-orb-iris: rgba(167, 139, 250, 0.28);
+  --kb-grid-dot-color: rgba(79, 70, 229, 0.18);
+  --kb-art-line-color: rgba(99, 102, 241, 0.15);
+  --kb-art-accent-color: rgba(14, 165, 233, 0.26);
+  --kb-art-pulse-color: rgba(124, 58, 237, 0.72);
+  --kb-art-via-fill: #eef4fd;
+}
+
+.kb-type-project {
+  --kb-type-color: var(--kb-accent);
+  --kb-type-soft: var(--kb-project-soft);
+  --kb-type-ink: var(--kb-project-ink);
+}
+.kb-type-topic {
+  --kb-type-color: var(--kb-topic);
+  --kb-type-soft: var(--kb-topic-soft);
+  --kb-type-ink: var(--kb-topic-ink);
+}
+.kb-type-adr {
+  --kb-type-color: var(--kb-adr);
+  --kb-type-soft: var(--kb-adr-soft);
+  --kb-type-ink: var(--kb-adr-ink);
+}
+.kb-type-troubleshooting {
+  --kb-type-color: var(--kb-troubleshooting);
+  --kb-type-soft: var(--kb-troubleshooting-soft);
+  --kb-type-ink: var(--kb-troubleshooting-ink);
+}
+.kb-type-synthesis {
+  --kb-type-color: var(--kb-synthesis);
+  --kb-type-soft: var(--kb-synthesis-soft);
+  --kb-type-ink: var(--kb-synthesis-ink);
+}

@@ -1,0 +1,44 @@
+---
+import { Icon } from '@astrojs/starlight/components';
+import type { HTMLAttributes } from 'astro/types';
+
+type Props = HTMLAttributes<'input'>;
+---
+
+<div class="kb-workspace-search">
+  <Icon name="magnifier" />
+  <input type="search" {...Astro.props} />
+</div>
+
+<style>
+  .kb-workspace-search {
+    display: flex;
+    position: relative;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .kb-workspace-search :global(svg) {
+    position: absolute;
+    inset: 50% auto auto 0.85rem;
+    transform: translateY(-50%);
+    color: var(--sl-color-gray-3);
+    pointer-events: none;
+  }
+
+  input {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.8rem 0.5rem 2.35rem;
+    border: 1px solid var(--kb-border);
+    border-radius: var(--kb-radius-small);
+    background: var(--kb-surface-elevated);
+    color: var(--sl-color-white);
+    font: inherit;
+    font-size: 1rem;
+  }
+
+  input::placeholder {
+    color: var(--sl-color-gray-3);
+  }
+</style>

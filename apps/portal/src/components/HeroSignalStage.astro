@@ -70,19 +70,6 @@ const svgBoxes = [
 ---
 
 <div class="kb-stage-card kb-blueprint-canvas" data-hero-stage>
-  <div class="kb-stage-topbar">
-    <div class="kb-stage-status">
-      <span class="kb-live-dot" aria-hidden="true"></span>
-      <span>SIGNAL LOOP</span>
-    </div>
-    <div class="kb-stage-telemetry">
-      <div class="kb-stage-progress" aria-hidden="true">
-        <span class="kb-stage-progress-fill" data-stage-bar></span>
-      </div>
-      <span class="kb-stage-hint" data-stage-mode>AUTO</span>
-    </div>
-  </div>
-
   <div class="kb-stage-svg-wrap">
     <svg viewBox="0 0 500 214" role="group" aria-label="四层嵌入式固件信号流交互拓扑图">
       <defs>
@@ -139,7 +126,7 @@ const svgBoxes = [
               y2="86"
               pathLength="100"
               class="kb-stage-bus-packet"
-              style={`animation-delay: ${idx * -0.45}s;`}
+
               data-stage-packet={idx}
             />
             <polygon
@@ -188,7 +175,7 @@ const svgBoxes = [
                 d={layers[box.idx].wavePath}
                 pathLength="100"
                 class="kb-stage-node-wave"
-                style={`animation-delay: ${box.idx * -0.55}s;`}
+
                 fill="none"
               />
             </g>
@@ -252,37 +239,8 @@ const svgBoxes = [
     const packets = Array.from(stage.querySelectorAll<SVGLineElement>('[data-stage-packet]'));
     const arc = stage.querySelector<SVGPathElement>('[data-stage-arc]');
     const comet = stage.querySelector<SVGPathElement>('[data-stage-comet]');
-    const modeEl = stage.querySelector<HTMLElement>('[data-stage-mode]');
-    const barEl = stage.querySelector<HTMLElement>('[data-stage-bar]');
-
-    let active = 0;
-    let hovered = false;
-    let focusedInside = false;
-    const CYCLE_MS = 3400;
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const isPaused = () => hovered || focusedInside;
-
-    function restartProgressBar() {
-      if (!barEl || reducedMotion) return;
-      barEl.classList.remove('is-running');
-      void barEl.offsetWidth;
-      if (!isPaused()) {
-        barEl.classList.add('is-running');
-      }
-    }
-
-    function syncModeHint() {
-      if (modeEl) {
-        modeEl.textContent = isPaused() ? 'LOCK' : 'AUTO';
-        modeEl.classList.toggle('is-locked', isPaused());
-      }
-      if (barEl) {
-        barEl.classList.toggle('is-paused', isPaused());
-      }
-    }
 
     function setLayer(idx: number) {
-      active = idx;
       nodes.forEach((n, i) => n.classList.toggle('is-active', i === idx));
       tabs.forEach((t, i) => {
         const on = i === idx;
@@ -302,11 +260,9 @@ const svgBoxes = [
       const feedbackActive = idx === 3 || idx === 0;
       arc?.classList.toggle('is-energized', feedbackActive);
       comet?.classList.toggle('is-energized', feedbackActive);
-      restartProgressBar();
     }
 
     nodes.forEach((node, idx) => {
-      node.addEventListener('mouseenter', () => setLayer(idx));
       node.addEventListener('click', () => setLayer(idx));
       node.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -318,7 +274,6 @@ const svgBoxes = [
 
     tabs.forEach((tab, idx) => {
       tab.addEventListener('click', () => setLayer(idx));
-      tab.addEventListener('mouseenter', () => setLayer(idx));
       tab.addEventListener('keydown', (e) => {
         const next = {
           ArrowLeft: (idx - 1 + tabs.length) % tabs.length,
@@ -334,37 +289,7 @@ const svgBoxes = [
       });
     });
 
-    stage.addEventListener('mouseenter', () => {
-      hovered = true;
-      syncModeHint();
-    });
-
-    stage.addEventListener('mouseleave', () => {
-      hovered = false;
-      syncModeHint();
-      restartProgressBar();
-    });
-
-    stage.addEventListener('focusin', () => {
-      focusedInside = true;
-      syncModeHint();
-    });
-    stage.addEventListener('focusout', (e) => {
-      const next = e.relatedTarget as Node | null;
-      focusedInside = Boolean(next && stage.contains(next));
-      syncModeHint();
-      if (!focusedInside) restartProgressBar();
-    });
-
     setLayer(0);
-
-    if (!reducedMotion) {
-      window.setInterval(() => {
-        if (!isPaused() && !document.hidden) {
-          setLayer((active + 1) % 4);
-        }
-      }, CYCLE_MS);
-    }
   });
 </script>
 
@@ -377,93 +302,6 @@ const svgBoxes = [
     border-radius: 0.88rem;
     border: 1px solid var(--kb-border);
     box-shadow: var(--kb-shadow-sm);
-  }
-
-  .kb-stage-topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: var(--sl-text-xs);
-  }
-
-  .kb-stage-status {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-    font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    color: var(--sl-color-gray-1);
-  }
-
-  .kb-live-dot {
-    width: 0.48rem;
-    height: 0.48rem;
-    border-radius: 50%;
-    background: var(--kb-topic);
-    box-shadow: 0 0 0 3px var(--kb-topic-soft);
-    animation: kbPulseSoft 2s ease-in-out infinite;
-  }
-
-  .kb-stage-telemetry {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.42rem;
-  }
-
-  .kb-stage-progress {
-    width: 3.4rem;
-    height: 3px;
-    border-radius: 999px;
-    background: var(--kb-surface-soft);
-    overflow: hidden;
-  }
-
-  .kb-stage-progress-fill {
-    display: block;
-    width: 100%;
-    height: 100%;
-    transform-origin: left center;
-    transform: scaleX(0);
-    background: linear-gradient(90deg, var(--kb-accent), var(--kb-topic));
-  }
-
-  .kb-stage-progress-fill.is-running {
-    animation: kbCycleSweep 3.4s linear forwards;
-  }
-
-  .kb-stage-progress-fill.is-paused {
-    animation-play-state: paused;
-    transform: scaleX(1);
-  }
-
-  @keyframes kbCycleSweep {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-
-  .kb-stage-hint {
-    padding: 0.06rem 0.38rem;
-    border-radius: 0.26rem;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface);
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-  }
-
-  .kb-stage-hint.is-locked {
-    border-color: var(--kb-accent);
-    color: var(--kb-accent);
-    background: var(--kb-project-soft);
   }
 
   .kb-stage-svg-wrap svg {
@@ -483,7 +321,6 @@ const svgBoxes = [
     stroke-width: 2.6;
     stroke-dasharray: 5 5;
     opacity: 0.35;
-    animation: kbDashFlow 1.05s linear infinite;
     transition: opacity 0.2s, stroke-width 0.2s;
   }
 
@@ -498,7 +335,6 @@ const svgBoxes = [
     stroke-linecap: round;
     stroke-dasharray: 18 82;
     opacity: 0.52;
-    animation: kbPacketRun 1.35s linear infinite;
     transition: opacity 0.2s, stroke-width 0.2s;
   }
 
@@ -506,16 +342,6 @@ const svgBoxes = [
     stroke: var(--kb-topic);
     stroke-width: 5.4;
     opacity: 1;
-    animation-duration: 0.78s;
-  }
-
-  @keyframes kbPacketRun {
-    from {
-      stroke-dashoffset: 100;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
   }
 
   .kb-stage-bus-arrow {
@@ -534,7 +360,6 @@ const svgBoxes = [
     stroke-width: 1.8;
     stroke-dasharray: 6 6;
     opacity: 0.28;
-    animation: kbDashFlow 1.5s linear infinite;
     transition: opacity 0.25s;
   }
 
@@ -548,14 +373,12 @@ const svgBoxes = [
     stroke-linecap: round;
     stroke-dasharray: 5 95;
     opacity: 0.55;
-    animation: kbPacketRun 2.8s linear infinite;
     transition: opacity 0.25s, stroke-width 0.25s;
   }
 
   .kb-stage-feedback-comet.is-energized {
     opacity: 1;
     stroke-width: 4.4;
-    animation-duration: 1.75s;
   }
 
   .kb-stage-arc-pill {
@@ -626,7 +449,6 @@ const svgBoxes = [
 
   .kb-stage-node.is-active .kb-stage-node-led-halo {
     opacity: 0.28;
-    animation: kbPulseSoft 1.8s ease-in-out infinite;
   }
 
   .kb-stage-node-led {
@@ -668,14 +490,12 @@ const svgBoxes = [
     stroke-linejoin: round;
     stroke-dasharray: 34 66;
     opacity: 0.45;
-    animation: kbPacketRun 2.2s linear infinite;
     transition: opacity 0.2s, stroke-width 0.2s;
   }
 
   .kb-stage-node:is(:hover, :focus-visible, .is-active) .kb-stage-node-wave {
     opacity: 1;
     stroke-width: 2.2;
-    animation-duration: 1.15s;
   }
 
   .kb-stage-tabs {
@@ -689,13 +509,14 @@ const svgBoxes = [
     align-items: center;
     justify-content: center;
     gap: 0.28rem;
+    min-height: 2.75rem;
     padding: 0.26rem 0.38rem;
     border-radius: 0.45rem;
     border: 1px solid var(--kb-border);
     background: var(--kb-surface);
     color: var(--sl-color-gray-2);
     font: inherit;
-    font-size: 0.7rem;
+    font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
@@ -741,7 +562,7 @@ const svgBoxes = [
     padding: 0.1rem 0.44rem;
     border-radius: 0.3rem;
     background: var(--kb-surface-elevated);
-    color: var(--kb-type-color);
+    color: var(--kb-type-ink);
     font-family: var(--sl-font-mono);
     font-size: 0.68rem;
     font-weight: 600;
@@ -757,12 +578,13 @@ const svgBoxes = [
     display: inline-flex;
     align-items: center;
     gap: 0.26rem;
-    padding: 0.12rem 0.48rem;
+    min-height: 2.25rem;
+    padding: 0.12rem 0.55rem;
     border-radius: 999px;
     border: 1px solid var(--kb-border);
     background: var(--kb-surface-elevated);
     color: var(--sl-color-gray-1);
-    font-size: 0.7rem;
+    font-size: 0.82rem;
     font-weight: 600;
     text-decoration: none;
     transition: border-color 0.16s, background 0.16s, color 0.16s, transform 0.16s;

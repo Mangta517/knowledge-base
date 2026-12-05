@@ -1,0 +1,55 @@
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  html {
+    background: #ffffff !important;
+  }
+
+  html[data-has-sidebar] .main-pane main {
+    background: transparent !important;
+    border-inline: 0 !important;
+  }
+
+  .kb-backdrop,
+  .kb-backdrop-switcher,
+  .kb-reading-progress,
+  .kb-ds-bar,
+  .kb-ds-cards,
+  .kb-table-fold-bar,
+  .kb-mermaid-toolbar,
+  .kb-copy-btn,
+  .kb-cs-code-actions,
+  .kb-cs-fold-bar,
+  .kb-ev-bulk-btn,
+  .kb-doc-c-bulk {
+    display: none !important;
+  }
+
+  .kb-cs-code-box::details-content {
+    content-visibility: visible;
+  }
+
+  .kb-table-scroll[hidden] {
+    display: block !important;
+  }
+
+  .kb-table-fold.is-collapsed .kb-table-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .kb-table-fold.is-collapsed::after {
+    display: none !important;
+  }
+}

@@ -1,0 +1,66 @@
+---
+interface Props {
+  label: string;
+  steps: string[];
+  href?: string;
+}
+
+const { label, steps, href } = Astro.props;
+---
+
+<div class="kb-doc-flow not-content" data-pagefind-ignore>
+  {href ? <a href={href}>{label} ↓</a> : <span class="kb-doc-flow-label">{label}</span>}
+  <ol aria-label={label}>
+    {steps.map((step, index) => (
+      <li>
+        <span aria-hidden="true">{index + 1}</span>
+        {step}
+      </li>
+    ))}
+  </ol>
+</div>
+
+<style>
+  .kb-doc-flow {
+    display: grid;
+    gap: 0.6rem;
+    padding: 0.85rem 1rem;
+    border-radius: var(--kb-radius-small);
+    background: var(--kb-surface-elevated);
+  }
+
+  .kb-doc-flow > :is(a, span) {
+    justify-self: start;
+    color: var(--sl-color-accent-high);
+    font-size: 0.86rem;
+    font-weight: 680;
+  }
+
+  .kb-doc-flow ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .kb-doc-flow li {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+    color: var(--sl-color-gray-2);
+    font-size: 0.9rem;
+  }
+
+  .kb-doc-flow li > span {
+    display: grid;
+    width: 1.4rem;
+    height: 1.4rem;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--kb-project-soft);
+    color: var(--kb-project-ink);
+    font: 650 0.75rem var(--sl-font-mono);
+  }
+</style>

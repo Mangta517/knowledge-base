@@ -1,0 +1,192 @@
+---
+import Search from '@astrojs/starlight/components/Search.astro';
+import ThemeSelect from '@astrojs/starlight/components/ThemeSelect.astro';
+import { Icon } from '@astrojs/starlight/components';
+import CustomSocialIcons from './CustomSocialIcons.astro';
+import { withBase } from '../lib/kb-data';
+
+const destinations = [
+  { path: '/', label: '总览' },
+  { path: '/evidence/', label: 'C 源码' },
+  { path: '/diagrams/', label: '架构图' },
+  { path: '/graph/', label: '知识图谱' },
+];
+const current = Astro.url.pathname.replace(/\/$/, '');
+---
+
+<div class="kb-chrome">
+  <a class="kb-brand" href={withBase('/')} aria-label="Mangta 工程知识库首页">
+    <img src={withBase('/favicon.svg')} width="30" height="30" alt="" />
+    <strong>Mangta <span>工程知识库</span></strong>
+  </a>
+  <nav class="kb-primary-nav print:hidden" aria-label="主导航">
+    {destinations.map(({ path, label }) => {
+      const href = withBase(path);
+      return <a href={href} aria-current={href.replace(/\/$/, '') === current ? 'page' : undefined}>{label}</a>;
+    })}
+  </nav>
+  <div class="kb-header-tools print:hidden">
+    <div class="kb-header-search"><Search /></div>
+    <button
+      type="button"
+      class="kb-appearance-toggle"
+      popovertarget="kb-appearance"
+      aria-label="外观与 GitHub"
+      title="外观与 GitHub"
+    >
+      <Icon name="sun" />
+    </button>
+    <div class="kb-appearance-menu" id="kb-appearance" popover="auto">
+      <span>主题</span>
+      <ThemeSelect />
+      <CustomSocialIcons />
+    </div>
+  </div>
+</div>
+
+<style>
+  .kb-chrome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0 1rem;
+    height: 100%;
+  }
+
+  .kb-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.62rem;
+    justify-self: start;
+    min-width: 0;
+    color: var(--sl-color-white);
+    font-size: 1.05rem;
+    text-decoration: none;
+  }
+
+  .kb-brand img {
+    border-radius: 0.5rem;
+    flex: none;
+  }
+
+  .kb-brand strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kb-brand span {
+    font-weight: 580;
+  }
+
+  .kb-primary-nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+  }
+
+  .kb-primary-nav a {
+    display: grid;
+    min-height: 2.75rem;
+    place-items: center;
+    padding-inline: 0.9rem;
+    border-radius: 0.65rem;
+    color: var(--sl-color-gray-2);
+    font-size: 0.91rem;
+    font-weight: 620;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .kb-primary-nav a:is(:hover, [aria-current='page']) {
+    background: var(--kb-project-soft);
+    color: var(--sl-color-accent-high);
+  }
+
+  .kb-header-tools {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    justify-content: end;
+  }
+
+  .kb-header-search {
+    width: min(100%, 15rem);
+  }
+
+  .kb-appearance-toggle {
+    display: grid;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    place-items: center;
+    border: 1px solid var(--kb-border);
+    border-radius: 0.75rem;
+    background: var(--kb-surface);
+    color: var(--sl-color-gray-2);
+    font-size: 1.2rem;
+    cursor: pointer;
+  }
+
+  .kb-appearance-toggle:hover {
+    background: var(--kb-surface-elevated);
+  }
+
+  .kb-appearance-menu {
+    inset: 3.6rem var(--sl-nav-pad-x) auto auto;
+    margin: 0;
+    max-width: calc(100% - 2rem);
+    padding: 0.8rem;
+    border: 1px solid var(--kb-border);
+    border-radius: 0.95rem;
+    background: var(--kb-surface);
+    color: var(--sl-color-white);
+    box-shadow: var(--kb-shadow-hover);
+    font-size: 0.91rem;
+  }
+
+  .kb-appearance-menu:popover-open {
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: 0.4rem 0.65rem;
+    align-items: center;
+  }
+
+  @media (max-width: 67.99rem) {
+    .kb-chrome {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 2.75rem 2.75rem;
+    }
+
+    .kb-primary-nav {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .kb-primary-nav a {
+      padding-inline: 0.15rem;
+      font-size: 0.86rem;
+    }
+
+    .kb-appearance-menu {
+      inset-block-start: 3.2rem;
+    }
+  }
+
+  @media (max-width: 49.99rem) {
+    .kb-header-search {
+      width: auto;
+    }
+
+    .kb-chrome {
+      column-gap: 0.3rem;
+    }
+  }
+
+  @media (max-width: 24rem) {
+    .kb-brand span {
+      display: none;
+    }
+  }
+</style>

@@ -1,0 +1,96 @@
+---
+interface Props {
+  title: string;
+  description: string;
+  facts?: Array<{ caption: string; value: number | string }>;
+}
+
+const { title, description, facts = [] } = Astro.props;
+---
+
+<header class="kb-workspace-heading">
+  <div class="kb-heading-copy">
+    <h1 id="_top">{title}</h1>
+    <p>{description}</p>
+    <slot />
+  </div>
+  {facts.length > 0 && (
+    <dl class="kb-heading-facts">
+      {facts.map(({ caption, value }) => (
+        <div>
+          <dt>{caption}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )}
+</header>
+
+<style>
+  .kb-workspace-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    align-items: center;
+    gap: 1.5rem 2.5rem;
+    padding: clamp(1.25rem, 4vw, 3.25rem);
+    border: 1px solid var(--kb-border);
+    border-radius: var(--kb-radius-large);
+    background: var(--kb-surface);
+  }
+
+  .kb-workspace-heading:has(.kb-heading-copy:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kb-heading-copy h1 {
+    margin: 0;
+    color: var(--sl-color-white);
+    font-size: clamp(2rem, 4.8vw, 3.8rem);
+    font-weight: 730;
+    line-height: 1.14;
+  }
+
+  .kb-heading-copy p {
+    max-width: 42ch;
+    margin: 0.8rem 0 0;
+    color: var(--sl-color-gray-3);
+    font-size: clamp(1rem, 1.45vw, 1.16rem);
+    line-height: 1.65;
+  }
+
+  .kb-heading-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0;
+  }
+
+  .kb-heading-facts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.65rem 0.95rem;
+    border-radius: var(--kb-radius-small);
+    background: var(--kb-surface-elevated);
+  }
+
+  .kb-heading-facts dt {
+    color: var(--sl-color-gray-3);
+    font-size: 0.8rem;
+  }
+
+  .kb-heading-facts dd {
+    order: -1;
+    margin: 0;
+    color: var(--sl-color-white);
+    font: 680 1.5rem/1.25 var(--kb-font-display);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 49.99rem) {
+    .kb-workspace-heading {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+  }
+</style>

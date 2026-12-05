@@ -9,12 +9,12 @@ import { TYPE_SHORT_LABELS, type ResolvedSourceAnchor } from '../lib/kb-data';
 
 interface Props {
   anchor: ResolvedSourceAnchor;
-  index?: number;
   compact?: boolean;
   hideDocId?: string;
 }
 
-const { anchor, index, compact = false, hideDocId } = Astro.props;
+const { anchor, compact = false, hideDocId } = Astro.props;
+const Heading = compact ? 'h3' : 'h2';
 
 const filename = path.posix.basename(anchor.path);
 const hasCode = Boolean(anchor.code && anchor.code.trim());
@@ -58,11 +58,9 @@ const highlightCount = highlighted
   data-has-code={hasCode ? '1' : '0'}
   data-search={anchor.search_key}
 >
+  <Heading class="kb-cs-title">{anchor.title}</Heading>
   <header class="kb-cs-head">
     <div class="kb-cs-badges">
-      {typeof index === 'number' && (
-        <span class="kb-cs-seq">#{String(index + 1).padStart(2, '0')}</span>
-      )}
       <span class={`kb-cs-lang-pill ${anchor.file_kind === 'header' ? 'is-header' : 'is-source'}`}>
         {fileExtLabel}
       </span>
@@ -83,7 +81,6 @@ const highlightCount = highlighted
   </header>
 
   <div class="kb-cs-title-row">
-    <h3 class="kb-cs-title">{anchor.title}</h3>
     <div class="kb-cs-path-line">
       <code class="kb-cs-path" title={anchor.path}>
         {anchor.path}
@@ -197,7 +194,7 @@ const highlightCount = highlighted
     <div class="kb-cs-code-pending">
       <span class="kb-cs-pending-dot" aria-hidden="true"></span>
       <span class="kb-cs-pending-text">
-        内联 C 源码就绪位 · 待后端按 <code>@{anchor.commit.slice(0, 7)}</code> 截取真实行段后自动直出（无需跳转工程）
+        此片段可在上方的 GitHub 原文链接中查看。
       </span>
     </div>
   )}
@@ -262,14 +259,6 @@ const highlightCount = highlighted
     align-items: center;
     gap: 0.34rem;
     min-width: 0;
-  }
-
-  .kb-cs-seq {
-    color: var(--sl-color-gray-4);
-    font-family: var(--sl-font-mono);
-    font-size: 0.7rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
   }
 
   .kb-cs-lang-pill {

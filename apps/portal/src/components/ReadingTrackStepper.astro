@@ -37,14 +37,9 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
       <article
         class={`kb-track-card ${accentClass}`}
         data-track-stepper
-        data-track-offset={tIdx}
       >
-        <div class="kb-track-top">
-          <span class="kb-track-idx">TRACK 0{tIdx + 1}</span>
-          <span class="kb-track-count">{resolvedSteps.length} NODES</span>
-        </div>
-
-        <h3 title={track.summary}>{track.title}</h3>
+        <h3>{track.title}</h3>
+        <p class="kb-track-summary">{track.summary}</p>
 
         <!-- Animated Stepper Signal Rail with Glowing Runner Orb -->
         <div class="kb-stepper-rail-wrap">
@@ -77,7 +72,7 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
         </div>
 
         <!-- Compact Single-Line Progressive Focus Box -->
-        <div class="kb-step-focus-box kb-blueprint-canvas">
+        <div class="kb-step-focus-box">
           {resolvedSteps.map((step, sIdx) => (
             <div
               id={`kb-track-${track.id}-panel-${sIdx}`}
@@ -106,20 +101,14 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
 </div>
 
 <script>
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   document.querySelectorAll<HTMLElement>('[data-track-stepper]').forEach((card) => {
     const triggers = Array.from(card.querySelectorAll<HTMLButtonElement>('[data-step-trigger]'));
     const details = Array.from(card.querySelectorAll<HTMLElement>('[data-step-detail]'));
     const fill = card.querySelector<HTMLElement>('[data-stepper-fill]');
     const orb = card.querySelector<HTMLElement>('[data-stepper-orb]');
-    const offsetIdx = Number(card.dataset.trackOffset || '0');
 
-    let currentIdx = 0;
-    let paused = false;
 
     function activate(idx: number) {
-      currentIdx = idx;
       triggers.forEach((btn, i) => {
         const active = i === idx;
         const passed = i <= idx;
@@ -138,7 +127,6 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
 
     triggers.forEach((btn, idx) => {
       btn.addEventListener('click', () => activate(idx));
-      btn.addEventListener('mouseenter', () => activate(idx));
       btn.addEventListener('keydown', (e) => {
         const next = {
           ArrowLeft: (idx - 1 + triggers.length) % triggers.length,
@@ -154,25 +142,7 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
       });
     });
 
-    card.addEventListener('mouseenter', () => (paused = true));
-    card.addEventListener('mouseleave', () => (paused = false));
-    card.addEventListener('focusin', () => (paused = true));
-    card.addEventListener('focusout', (e) => {
-      const next = e.relatedTarget as Node | null;
-      paused = Boolean(next && card.contains(next));
-    });
-
     activate(0);
-
-    if (!reducedMotion && triggers.length > 1) {
-      window.setTimeout(() => {
-        window.setInterval(() => {
-          if (!paused && !document.hidden) {
-            activate((currentIdx + 1) % triggers.length);
-          }
-        }, 4200);
-      }, offsetIdx * 1350);
-    }
   });
 </script>
 
@@ -193,9 +163,9 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
     display: flex;
     flex-direction: column;
     gap: 0.48rem;
-    padding: 0.88rem 1rem;
+    padding: 1.1rem 1.2rem;
     border: 1px solid var(--kb-border);
-    border-radius: 0.78rem;
+    border-radius: 1.15rem;
     background: var(--kb-surface);
     box-shadow: var(--kb-shadow-sm);
     transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s ease;
@@ -207,30 +177,16 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
     box-shadow: var(--kb-shadow-hover);
   }
 
-  .kb-track-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 0.66rem;
-    font-family: var(--sl-font-mono);
-    letter-spacing: 0.03em;
-  }
-
-  .kb-track-idx {
-    padding: 0.07rem 0.42rem;
-    border-radius: 999px;
-    background: var(--kb-type-soft);
-    color: var(--kb-type-color);
-    font-weight: 700;
-  }
-
-  .kb-track-count {
+  .kb-track-summary {
+    margin: 0;
     color: var(--sl-color-gray-3);
+    font-size: 0.9rem;
+    line-height: 1.55;
   }
 
   .kb-track-card h3 {
     margin: 0;
-    font-size: 0.98rem;
+    font-size: 1.12rem;
     color: var(--sl-color-white);
   }
 
@@ -278,13 +234,14 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
     display: inline-flex;
     align-items: center;
     gap: 0.24rem;
-    padding: 0.16rem 0.44rem;
+    min-height: 2.1rem;
+    padding: 0.16rem 0.52rem;
     border-radius: 999px;
     border: 1px solid var(--kb-border);
     background: var(--kb-surface-elevated);
     color: var(--sl-color-gray-2);
     font: inherit;
-    font-size: 0.69rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: border-color 0.18s, background 0.18s, color 0.18s;
@@ -322,6 +279,7 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
 
   .kb-step-focus-box {
     margin-top: auto;
+    background: var(--kb-surface-elevated);
     border-radius: 0.54rem;
     border: 1px solid var(--kb-border);
     transition: border-color 0.18s ease;
@@ -358,8 +316,8 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
     padding: 0.05rem 0.36rem;
     border-radius: 0.24rem;
     background: var(--kb-type-soft);
-    color: var(--kb-type-color);
-    font-size: 0.64rem;
+    color: var(--kb-type-ink);
+    font-size: 0.73rem;
     font-weight: 700;
     flex-shrink: 0;
   }
@@ -414,7 +372,7 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
     margin: 0;
     min-height: calc(1.45em * 2);
     color: var(--sl-color-gray-3);
-    font-size: 0.72rem;
+    font-size: 0.85rem;
     line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -425,5 +383,10 @@ const trackAccents = ['kb-type-project', 'kb-type-topic', 'kb-type-adr', 'kb-typ
 
   .kb-track-card:is(:hover, :focus-within) .kb-step-focus-text {
     color: var(--sl-color-gray-2);
+  }
+  @media (pointer: coarse) {
+    .kb-step-btn {
+      min-height: 2.75rem;
+    }
   }
 </style>
