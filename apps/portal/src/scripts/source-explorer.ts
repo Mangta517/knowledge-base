@@ -45,6 +45,10 @@ if (page) {
   if (typeBtns.some((b) => b.dataset.evType === initType)) {
     activeType = initType;
   }
+  const facets = page.querySelector<HTMLDetailsElement>('[data-source-facets]');
+  if (facets && window.matchMedia('(max-width: 63.99rem)').matches) {
+    facets.open = activeCat !== 'all' || activeType !== 'all';
+  }
   const initQ = initParams.get('q') || '';
   if (initQ) {
     query = initQ;

@@ -5,9 +5,8 @@ interface LayerSpec {
   index: number;
   shortTab: string;
   chips: string;
-  colorClass: string;
   wavePath: string;
-  links: Array<{ label: string; href: string; kind: string }>;
+  links: Array<{ label: string; href: string }>;
 }
 
 const layers: LayerSpec[] = [
@@ -15,122 +14,93 @@ const layers: LayerSpec[] = [
     index: 0,
     shortTab: '感知采样',
     chips: 'MPU6050 · K230 · LAN8720A · bxCAN',
-    colorClass: 'kb-type-project',
     wavePath: 'M 0,9 Q 9,1 18,9 T 36,9 T 54,9 T 72,9',
     links: [
-      { label: '反馈链路', href: withDocRoute('/topics/embedded/sensor-feedback-pipeline/'), kind: 'topic' },
-      { label: 'flight', href: withDocRoute('/projects/flight/'), kind: 'project' },
-      { label: 'mspm0g3507', href: withDocRoute('/projects/mspm0g3507/'), kind: 'project' },
+      { label: '反馈链路', href: withDocRoute('/topics/embedded/sensor-feedback-pipeline/') },
+      { label: 'flight', href: withDocRoute('/projects/flight/') },
+      { label: 'mspm0g3507', href: withDocRoute('/projects/mspm0g3507/') },
     ],
   },
   {
     index: 1,
     shortTab: 'DMA 组帧',
     chips: 'UART IDLE · SPI DMA · CAN 分片 · CRC',
-    colorClass: 'kb-type-topic',
     wavePath: 'M 0,13 L 10,13 L 10,3 L 22,3 L 22,13 L 34,13 L 34,3 L 50,3 L 50,13 L 60,13 L 60,3 L 72,3',
     links: [
-      { label: '串流边界', href: withDocRoute('/topics/embedded/embedded-stream-framing/'), kind: 'topic' },
-      { label: 'bootloader', href: withDocRoute('/projects/bootloader/'), kind: 'project' },
-      { label: 'iwip', href: withDocRoute('/projects/iwip/'), kind: 'project' },
+      { label: '串流边界', href: withDocRoute('/topics/embedded/embedded-stream-framing/') },
+      { label: 'bootloader', href: withDocRoute('/projects/bootloader/') },
+      { label: 'iwip', href: withDocRoute('/projects/iwip/') },
     ],
   },
   {
     index: 2,
     shortTab: 'RTOS 独占',
     chips: 'FreeRTOS · 互斥快照 · tcpip_thread',
-    colorClass: 'kb-type-synthesis',
     wavePath: 'M 0,13 L 14,13 L 16,3 L 34,3 L 36,13 L 50,13 L 52,5 L 68,5 L 70,13',
     links: [
-      { label: '总线所有权', href: withDocRoute('/topics/embedded/task-and-bus-ownership/'), kind: 'topic' },
-      { label: 'ADR-0002', href: withDocRoute('/adr/ADR-0002-assign-sensor-bus-owner/'), kind: 'adr' },
-      { label: 'watch', href: withDocRoute('/projects/watch/'), kind: 'project' },
+      { label: '总线所有权', href: withDocRoute('/topics/embedded/task-and-bus-ownership/') },
+      { label: 'ADR-0002', href: withDocRoute('/adr/ADR-0002-assign-sensor-bus-owner/') },
+      { label: 'watch', href: withDocRoute('/projects/watch/') },
     ],
   },
   {
     index: 3,
     shortTab: '暂存闭环',
     chips: '串级 PID · LVGL · W25Q16 + EEPROM',
-    colorClass: 'kb-type-adr',
     wavePath: 'M 0,13 L 10,4 L 10,13 L 24,4 L 24,13 L 40,4 L 40,13 L 54,2 L 64,2 L 66,13 L 72,13',
     links: [
-      { label: 'ADR-0001', href: withDocRoute('/adr/ADR-0001-stage-image-before-boot/'), kind: 'adr' },
-      { label: 'TS-0001', href: withDocRoute('/troubleshooting/TS-0001-bootloader-update-phase/'), kind: 'troubleshooting' },
-      { label: '全局图谱', href: withBase('/graph/'), kind: 'synthesis' },
+      { label: 'ADR-0001', href: withDocRoute('/adr/ADR-0001-stage-image-before-boot/') },
+      { label: 'TS-0001', href: withDocRoute('/troubleshooting/TS-0001-bootloader-update-phase/') },
+      { label: '全局图谱', href: withBase('/graph/') },
     ],
   },
 ];
 
 const svgBoxes = [
-  { idx: 0, x: 18, label: '感知接口', sub: 'IMU · PHY', badge: 'L1', cls: 'kb-type-project' },
-  { idx: 1, x: 139, label: 'DMA 组帧', sub: 'IDLE · CRC', badge: 'L2', cls: 'kb-type-topic' },
-  { idx: 2, x: 260, label: 'RTOS 独占', sub: '快照 · 邮箱', badge: 'L3', cls: 'kb-type-synthesis' },
-  { idx: 3, x: 381, label: '执行提交', sub: 'PID · Flash', badge: 'L4', cls: 'kb-type-adr' },
+  { idx: 0, x: 18, label: '感知接口', sub: 'IMU · PHY', badge: 'L1' },
+  { idx: 1, x: 139, label: 'DMA 组帧', sub: 'IDLE · CRC', badge: 'L2' },
+  { idx: 2, x: 260, label: 'RTOS 独占', sub: '快照 · 邮箱', badge: 'L3' },
+  { idx: 3, x: 381, label: '执行提交', sub: 'PID · Flash', badge: 'L4' },
 ];
 ---
 
-<div class="kb-stage-card kb-blueprint-canvas" data-hero-stage>
+<div class="kb-stage-card" data-hero-stage>
   <div class="kb-stage-svg-wrap">
-    <svg viewBox="0 0 500 214" role="group" aria-label="四层嵌入式固件信号流交互拓扑图">
-      <defs>
-        <linearGradient id="kb-bus-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="var(--kb-accent)" />
-          <stop offset="50%" stop-color="var(--kb-topic)" />
-          <stop offset="100%" stop-color="var(--kb-adr)" />
-        </linearGradient>
-      </defs>
-
-      <!-- Closed-Loop Feedback Arc (L4 -> L1) with Traveling Diagnostic Comet -->
+    <svg viewBox="0 0 500 206" role="group" aria-label="四层嵌入式固件信号流交互拓扑图">
+      <!-- Closed-Loop Feedback Arc (L4 -> L1) -->
       <path
-        d="M 432 138 C 432 188, 68 188, 68 138"
+        d="M 432 134 C 432 182, 68 182, 68 134"
         class="kb-stage-feedback-base"
         fill="none"
       />
       <path
-        d="M 432 138 C 432 188, 68 188, 68 138"
+        d="M 432 134 C 432 182, 68 182, 68 134"
         class="kb-stage-feedback-pulse"
         data-stage-arc="3"
         fill="none"
       />
-      <path
-        d="M 432 138 C 432 188, 68 188, 68 138"
-        pathLength="100"
-        class="kb-stage-feedback-comet"
-        data-stage-comet
-        fill="none"
-      />
-      <rect x="192" y="165" width="116" height="19" rx="9.5" class="kb-stage-arc-pill" />
-      <text x="250" y="178" text-anchor="middle" class="kb-stage-arc-text">
-        TS 实板诊断闭环
+      <rect x="190" y="160" width="120" height="20" rx="10" class="kb-stage-arc-pill" />
+      <text x="250" y="173.5" text-anchor="middle" class="kb-stage-arc-text">
+        实板诊断闭环
       </text>
 
-      <!-- Forward Signal Buses (0->1, 1->2, 2->3) with Traveling Data Packets -->
+      <!-- Forward Signal Buses (0->1, 1->2, 2->3) -->
       {[0, 1, 2].map((idx) => {
         const x1 = 114 + idx * 121;
         const x2 = 139 + idx * 121;
         return (
           <g>
-            <line x1={x1} y1="86" x2={x2} y2="86" class="kb-stage-bus-base" />
+            <line x1={x1} y1="82" x2={x2} y2="82" class="kb-stage-bus-base" />
             <line
               x1={x1}
-              y1="86"
+              y1="82"
               x2={x2}
-              y2="86"
+              y2="82"
               class="kb-stage-bus-flow"
               data-stage-edge={idx}
             />
-            <line
-              x1={x1}
-              y1="86"
-              x2={x2}
-              y2="86"
-              pathLength="100"
-              class="kb-stage-bus-packet"
-
-              data-stage-packet={idx}
-            />
             <polygon
-              points={`${x2 - 5},82.5 ${x2 + 1},86 ${x2 - 5},89.5`}
+              points={`${x2 - 5},78.5 ${x2 + 1},82 ${x2 - 5},85.5`}
               class="kb-stage-bus-arrow"
               data-stage-arrow={idx}
             />
@@ -138,44 +108,38 @@ const svgBoxes = [
         );
       })}
 
-      <!-- 4 Interactive Architecture Layer Modules with Live Micro-Oscilloscopes -->
+      <!-- 4 Interactive Layer Modules -->
       {
         svgBoxes.map((box) => (
           <g
-            class={`kb-stage-node ${box.cls} ${box.idx === 0 ? 'is-active' : ''}`}
+            class={`kb-stage-node ${box.idx === 0 ? 'is-active' : ''}`}
             data-stage-node={box.idx}
             tabindex="0"
             role="button"
             aria-label={`查看 ${box.badge} ${box.label}`}
           >
-            <rect x={box.x} y="30" width="96" height="110" rx="12" class="kb-stage-node-glow" />
-            <rect x={box.x} y="30" width="96" height="110" rx="12" class="kb-stage-node-card" />
-            <rect x={box.x + 10} y="40" width="28" height="17" rx="5" class="kb-stage-node-tag" />
-            <text x={box.x + 24} y="51.5" text-anchor="middle" class="kb-stage-node-tag-text">
+            <rect x={box.x} y="26" width="96" height="108" rx="14" class="kb-stage-node-card" />
+            <rect x={box.x + 10} y="36" width="26" height="17" rx="8.5" class="kb-stage-node-tag" />
+            <text x={box.x + 23} y="47.5" text-anchor="middle" class="kb-stage-node-tag-text">
               {box.badge}
             </text>
-            <circle cx={box.x + 80} cy="48.5" r="7.5" class="kb-stage-node-led-halo" />
-            <circle cx={box.x + 80} cy="48.5" r="3.8" class="kb-stage-node-led" />
-            <text x={box.x + 48} y="76" text-anchor="middle" class="kb-stage-node-title">
+            <circle cx={box.x + 80} cy="44.5" r="3.5" class="kb-stage-node-led" />
+            <text x={box.x + 48} y="72" text-anchor="middle" class="kb-stage-node-title">
               {box.label}
             </text>
-            <text x={box.x + 48} y="92" text-anchor="middle" class="kb-stage-node-sub">
+            <text x={box.x + 48} y="88" text-anchor="middle" class="kb-stage-node-sub">
               {box.sub}
             </text>
-            <line x1={box.x + 12} y1="102" x2={box.x + 84} y2="102" class="kb-stage-node-sep" />
-            <!-- Live Oscilloscope Trace -->
-            <g transform={`translate(${box.x + 12}, 111)`} aria-hidden="true">
+            <line x1={box.x + 12} y1="98" x2={box.x + 84} y2="98" class="kb-stage-node-sep" />
+            <g transform={`translate(${box.x + 12}, 107)`} aria-hidden="true">
               <path
                 d={layers[box.idx].wavePath}
-                pathLength="100"
                 class="kb-stage-node-wave-bg"
                 fill="none"
               />
               <path
                 d={layers[box.idx].wavePath}
-                pathLength="100"
                 class="kb-stage-node-wave"
-
                 fill="none"
               />
             </g>
@@ -185,7 +149,7 @@ const svgBoxes = [
     </svg>
   </div>
 
-  <!-- Synchronized Layer Switch Pills -->
+  <!-- Apple Segmented Pill Control -->
   <div class="kb-stage-tabs" role="tablist" aria-label="架构层级切换">
     {layers.map((layer) => (
       <button
@@ -194,32 +158,29 @@ const svgBoxes = [
         id={`kb-hero-tab-${layer.index}`}
         aria-controls={`kb-hero-panel-${layer.index}`}
         tabindex={layer.index === 0 ? 0 : -1}
-        class={`kb-stage-tab ${layer.colorClass} ${layer.index === 0 ? 'is-active' : ''}`}
+        class={`kb-stage-tab ${layer.index === 0 ? 'is-active' : ''}`}
         aria-selected={layer.index === 0 ? 'true' : 'false'}
         data-stage-tab={layer.index}
       >
-        <span class="kb-stage-tab-dot" aria-hidden="true"></span>
         <span>L{layer.index + 1} {layer.shortTab}</span>
       </button>
     ))}
   </div>
 
-  <!-- Minimalist Telemetry Drawer (Zero Prose Paragraphs: Hardware Chips + Direct Jump Pills) -->
   <div class="kb-stage-drawer" aria-live="polite">
     {layers.map((layer) => (
       <div
         id={`kb-hero-panel-${layer.index}`}
         role="tabpanel"
         aria-labelledby={`kb-hero-tab-${layer.index}`}
-        class={`kb-stage-panel ${layer.colorClass}`}
+        class="kb-stage-panel"
         data-stage-panel={layer.index}
         hidden={layer.index !== 0}
       >
         <code class="kb-stage-chips">{layer.chips}</code>
         <div class="kb-stage-panel-links">
           {layer.links.map((lnk) => (
-            <a class={`kb-stage-chip kb-type-${lnk.kind}`} href={lnk.href}>
-              <span class="kb-stage-chip-dot" aria-hidden="true"></span>
+            <a class="kb-stage-chip" href={lnk.href}>
               {lnk.label}
               <span class="kb-chip-arrow" aria-hidden="true">→</span>
             </a>
@@ -236,9 +197,7 @@ const svgBoxes = [
     const tabs = Array.from(stage.querySelectorAll<HTMLButtonElement>('[data-stage-tab]'));
     const panels = Array.from(stage.querySelectorAll<HTMLElement>('[data-stage-panel]'));
     const edges = Array.from(stage.querySelectorAll<SVGLineElement>('[data-stage-edge]'));
-    const packets = Array.from(stage.querySelectorAll<SVGLineElement>('[data-stage-packet]'));
     const arc = stage.querySelector<SVGPathElement>('[data-stage-arc]');
-    const comet = stage.querySelector<SVGPathElement>('[data-stage-comet]');
 
     function setLayer(idx: number) {
       nodes.forEach((n, i) => n.classList.toggle('is-active', i === idx));
@@ -254,12 +213,8 @@ const svgBoxes = [
       edges.forEach((edge, i) => {
         edge.classList.toggle('is-energized', i === idx || i === idx - 1);
       });
-      packets.forEach((pkt, i) => {
-        pkt.classList.toggle('is-energized', i === idx || i === idx - 1);
-      });
       const feedbackActive = idx === 3 || idx === 0;
       arc?.classList.toggle('is-energized', feedbackActive);
-      comet?.classList.toggle('is-energized', feedbackActive);
     }
 
     nodes.forEach((node, idx) => {
@@ -297,11 +252,12 @@ const svgBoxes = [
   .kb-stage-card {
     display: flex;
     flex-direction: column;
-    gap: 0.58rem;
-    padding: 0.82rem 0.95rem 0.88rem;
-    border-radius: 0.88rem;
-    border: 1px solid var(--kb-border);
-    box-shadow: var(--kb-shadow-sm);
+    gap: 0.75rem;
+    padding: 1.15rem;
+    border-radius: var(--r-panel);
+    border: 1px solid var(--hairline);
+    background: var(--surface);
+    box-shadow: var(--sh-panel);
   }
 
   .kb-stage-svg-wrap svg {
@@ -312,241 +268,199 @@ const svgBoxes = [
   }
 
   .kb-stage-bus-base {
-    stroke: var(--kb-border-strong);
-    stroke-width: 2;
+    stroke: var(--faint);
+    stroke-width: 1.6;
   }
 
   .kb-stage-bus-flow {
-    stroke: url(#kb-bus-grad);
-    stroke-width: 2.6;
-    stroke-dasharray: 5 5;
-    opacity: 0.35;
-    transition: opacity 0.2s, stroke-width 0.2s;
+    stroke: var(--accent);
+    stroke-width: 2.2;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-out-quart);
   }
 
   .kb-stage-bus-flow.is-energized {
-    opacity: 0.95;
-    stroke-width: 3.2;
-  }
-
-  .kb-stage-bus-packet {
-    stroke: var(--kb-accent);
-    stroke-width: 4.2;
-    stroke-linecap: round;
-    stroke-dasharray: 18 82;
-    opacity: 0.52;
-    transition: opacity 0.2s, stroke-width 0.2s;
-  }
-
-  .kb-stage-bus-packet.is-energized {
-    stroke: var(--kb-topic);
-    stroke-width: 5.4;
     opacity: 1;
   }
 
   .kb-stage-bus-arrow {
-    fill: var(--kb-accent);
-    opacity: 0.75;
+    fill: var(--text-3);
   }
 
   .kb-stage-feedback-base {
-    stroke: var(--kb-border);
+    stroke: var(--hairline);
     stroke-width: 1.4;
     stroke-dasharray: 4 4;
   }
 
   .kb-stage-feedback-pulse {
-    stroke: var(--kb-troubleshooting);
+    stroke: var(--accent);
     stroke-width: 1.8;
-    stroke-dasharray: 6 6;
-    opacity: 0.28;
-    transition: opacity 0.25s;
+    stroke-dasharray: 5 5;
+    opacity: 0;
+    transition: opacity 0.22s var(--ease-out-quart);
   }
 
   .kb-stage-feedback-pulse.is-energized {
-    opacity: 0.88;
-  }
-
-  .kb-stage-feedback-comet {
-    stroke: var(--kb-troubleshooting);
-    stroke-width: 3.4;
-    stroke-linecap: round;
-    stroke-dasharray: 5 95;
-    opacity: 0.55;
-    transition: opacity 0.25s, stroke-width 0.25s;
-  }
-
-  .kb-stage-feedback-comet.is-energized {
-    opacity: 1;
-    stroke-width: 4.4;
+    opacity: 0.85;
   }
 
   .kb-stage-arc-pill {
-    fill: var(--kb-surface);
-    stroke: var(--kb-border);
+    fill: var(--kb-surface-elevated);
+    stroke: var(--hairline);
     stroke-width: 1;
   }
 
   .kb-stage-arc-text {
-    fill: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
+    fill: var(--text-2);
+    font-family: var(--font);
     font-size: 9.5px;
-    font-weight: 600;
+    font-weight: 550;
   }
 
   .kb-stage-node {
     cursor: pointer;
     outline: none;
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-  }
-
-  .kb-stage-node:is(:hover, :focus-visible, .is-active) {
-    transform: translateY(-2.5px);
-  }
-
-  .kb-stage-node-glow {
-    fill: var(--kb-type-soft);
-    opacity: 0;
-    transition: opacity 0.22s;
   }
 
   .kb-stage-node-card {
-    fill: var(--kb-surface);
-    stroke: var(--kb-border);
-    stroke-width: 1.35;
-    transition: stroke 0.2s, stroke-width 0.2s, fill 0.2s;
+    fill: var(--kb-surface-elevated);
+    stroke: var(--hairline);
+    stroke-width: 1.25;
+    transition: stroke 0.18s var(--ease-out-quart), fill 0.18s var(--ease-out-quart), stroke-width 0.18s var(--ease-out-quart);
   }
 
-  .kb-stage-node:is(:hover, :focus-visible, .is-active) .kb-stage-node-glow {
-    opacity: 0.95;
+  .kb-stage-node:is(:hover, :focus-visible) .kb-stage-node-card {
+    stroke: var(--kb-border-strong);
+    fill: var(--surface);
   }
 
-  .kb-stage-node:is(:hover, :focus-visible, .is-active) .kb-stage-node-card {
-    fill: color-mix(in srgb, var(--kb-surface) 76%, var(--kb-type-soft));
-    stroke: var(--kb-type-color);
-    stroke-width: 2;
+  .kb-stage-node.is-active .kb-stage-node-card {
+    fill: var(--surface);
+    stroke: var(--accent);
+    stroke-width: 1.8;
   }
 
   .kb-stage-node-tag {
-    fill: var(--kb-type-soft);
+    fill: rgba(0, 0, 0, 0.05);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-stage-node-tag {
+    fill: rgba(255, 255, 255, 0.08);
+  }
+
+  .kb-stage-node.is-active .kb-stage-node-tag {
+    fill: var(--sl-color-accent-low);
   }
 
   .kb-stage-node-tag-text {
-    fill: var(--kb-type-color);
-    font-family: var(--sl-font-mono);
-    font-size: 9.5px;
-    font-weight: 700;
+    fill: var(--text-2);
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 650;
   }
 
-  .kb-stage-node-led-halo {
-    fill: var(--kb-type-color);
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-
-  .kb-stage-node.is-active .kb-stage-node-led-halo {
-    opacity: 0.28;
+  .kb-stage-node.is-active .kb-stage-node-tag-text {
+    fill: var(--accent-link);
   }
 
   .kb-stage-node-led {
-    fill: var(--kb-border-strong);
-    transition: fill 0.2s;
+    fill: var(--faint);
+    transition: fill 0.18s var(--ease-out-quart);
   }
 
   .kb-stage-node.is-active .kb-stage-node-led {
-    fill: var(--kb-type-color);
+    fill: var(--live);
   }
 
   .kb-stage-node-title {
-    fill: var(--sl-color-gray-1);
+    fill: var(--text);
+    font-family: var(--font-display);
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 650;
   }
 
   .kb-stage-node-sub {
-    fill: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 9.2px;
+    fill: var(--text-3);
+    font-family: var(--mono);
+    font-size: 9px;
   }
 
   .kb-stage-node-sep {
-    stroke: var(--kb-border);
+    stroke: var(--hairline);
     stroke-width: 1;
   }
 
   .kb-stage-node-wave-bg {
-    stroke: var(--kb-border);
-    stroke-width: 1.25;
-    opacity: 0.55;
+    stroke: var(--faint);
+    stroke-width: 1.2;
   }
 
   .kb-stage-node-wave {
-    stroke: var(--kb-type-color);
-    stroke-width: 1.85;
+    stroke: var(--accent);
+    stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
-    stroke-dasharray: 34 66;
-    opacity: 0.45;
-    transition: opacity 0.2s, stroke-width 0.2s;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-out-quart);
   }
 
-  .kb-stage-node:is(:hover, :focus-visible, .is-active) .kb-stage-node-wave {
+  .kb-stage-node.is-active .kb-stage-node-wave {
     opacity: 1;
-    stroke-width: 2.2;
   }
 
+  /* Apple Segmented Control Track */
   .kb-stage-tabs {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.35rem;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-stage-tabs {
+    background: rgba(255, 255, 255, 0.07);
   }
 
   .kb-stage-tab {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.28rem;
-    min-height: 2.75rem;
-    padding: 0.26rem 0.38rem;
-    border-radius: 0.45rem;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface);
-    color: var(--sl-color-gray-2);
+    min-height: 2.35rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: var(--r-pill);
+    border: 0;
+    background: transparent;
+    color: var(--text-2);
     font: inherit;
-    font-size: 0.82rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition: border-color 0.16s, background 0.16s, color 0.16s, transform 0.16s;
+    transition:
+      background-color 0.22s var(--ease-out-quart),
+      color 0.22s var(--ease-out-quart),
+      box-shadow 0.22s var(--ease-out-quart);
   }
 
-  .kb-stage-tab.is-active,
   .kb-stage-tab:hover {
-    border-color: var(--kb-type-color);
-    background: var(--kb-type-soft);
-    color: var(--kb-type-ink, var(--sl-color-gray-1));
-    transform: translateY(-1px);
+    color: var(--text);
   }
 
-  .kb-stage-tab-dot {
-    width: 0.4rem;
-    height: 0.4rem;
-    border-radius: 50%;
-    background: var(--kb-type-color);
-    flex-shrink: 0;
-    pointer-events: none;
+  .kb-stage-tab.is-active {
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
   }
 
   .kb-stage-drawer {
-    padding: 0.52rem 0.68rem;
-    border-radius: 0.58rem;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface);
+    padding: 0.72rem 0.9rem;
+    border-radius: var(--r-thumb);
+    background: var(--kb-surface-elevated);
   }
 
   .kb-stage-panel:not([hidden]) {
@@ -554,68 +468,61 @@ const svgBoxes = [
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.42rem;
-    animation: kbFadeSlideUp 0.2s ease-out;
+    gap: 0.5rem;
   }
 
   .kb-stage-chips {
-    padding: 0.1rem 0.44rem;
-    border-radius: 0.3rem;
-    background: var(--kb-surface-elevated);
-    color: var(--kb-type-ink);
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    font-weight: 600;
+    color: var(--text-2);
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    font-weight: 500;
+    background: transparent;
   }
 
   .kb-stage-panel-links {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.32rem;
+    gap: 0.38rem;
   }
 
   .kb-stage-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.26rem;
-    min-height: 2.25rem;
-    padding: 0.12rem 0.55rem;
-    border-radius: 999px;
-    border: 1px solid var(--kb-border);
-    background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-1);
-    font-size: 0.82rem;
-    font-weight: 600;
+    min-height: 2rem;
+    padding: 0.18rem 0.72rem;
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    border: 1px solid var(--hairline);
+    color: var(--accent-link);
+    font-size: 0.78rem;
+    font-weight: 550;
     text-decoration: none;
-    transition: border-color 0.16s, background 0.16s, color 0.16s, transform 0.16s;
+    transition: border-color 0.16s var(--ease-out-quart), background-color 0.16s var(--ease-out-quart);
   }
 
   .kb-stage-chip:hover {
-    border-color: var(--kb-type-color);
-    background: var(--kb-type-soft);
-    color: var(--kb-type-color);
-    transform: translateY(-1px);
+    border-color: var(--accent);
+    background: var(--sl-color-accent-low);
   }
 
   .kb-chip-arrow {
     display: inline-block;
-    transition: transform 0.16s ease;
+    transition: transform 0.16s var(--ease-out-quart);
   }
 
   .kb-stage-chip:hover .kb-chip-arrow {
     transform: translateX(2px);
   }
 
-  .kb-stage-chip-dot {
-    width: 0.36rem;
-    height: 0.36rem;
-    border-radius: 50%;
-    background: var(--kb-type-color);
-  }
-
   @media (max-width: 38rem) {
     .kb-stage-tabs {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      border-radius: var(--r-thumb);
+    }
+
+    .kb-stage-tab {
+      border-radius: calc(var(--r-thumb) - 3px);
     }
   }
 </style>

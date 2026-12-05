@@ -71,12 +71,11 @@
 }
 
 .kb-ev-inline-code {
-  padding: 0.08em 0.34em;
-  border-radius: 0.28rem;
-  border: 1px solid color-mix(in srgb, var(--kb-border) 82%, transparent);
-  background: var(--kb-surface);
-  color: var(--sl-color-white);
-  font-family: var(--sl-font-mono);
+  padding: 0.1em 0.38em;
+  border-radius: var(--r-chip);
+  background: var(--sl-color-bg-inline-code);
+  color: var(--text);
+  font-family: var(--mono);
   font-size: 0.86em;
   font-weight: 500;
 }

@@ -56,8 +56,11 @@ if (root) {
   const svgEl = stage.querySelector<SVGSVGElement>('svg')!;
   const viewport = root.querySelector<SVGGElement>('[data-graph-viewport]')!;
   const nodes = Array.from(root.querySelectorAll<SVGAElement>('[data-node-id]'));
-  const edges = Array.from(root.querySelectorAll<SVGLineElement>('[data-source]'));
-  const photons = Array.from(root.querySelectorAll<SVGLineElement>('[data-photon-source]'));
+  const edges = Array.from(root.querySelectorAll<SVGPathElement>('[data-source]'));
+  stage.classList.add('is-interactive');
+  const compactGraph = window.matchMedia('(max-width: 42rem)');
+  const centerX = svgEl.viewBox.baseVal.width / 2;
+  const centerY = svgEl.viewBox.baseVal.height / 2;
 
   const defaultView = root.querySelector<HTMLElement>('[data-inspector-default]')!;
   const defaultSummaryEl = root.querySelector<HTMLElement>('[data-inspector-summary]')!;
@@ -115,7 +118,7 @@ if (root) {
     );
   }
 
-  function zoomAround(nextScaleRaw: number, focalX = 480, focalY = 270) {
+  function zoomAround(nextScaleRaw: number, focalX = centerX, focalY = centerY) {
     cancelAnimationFrame(tweenRaf);
     const nextScale = Math.min(2.8, Math.max(0.55, +nextScaleRaw.toFixed(3)));
     const ratio = nextScale / scale;
@@ -130,10 +133,10 @@ if (root) {
     if (!info) return;
     cancelAnimationFrame(tweenRaf);
     const targetScale = Math.max(scale, 1.12);
-    const focusX = 480 + (info.x - 480) * 0.65;
-    const focusY = 270 + (info.y - 270) * 0.65;
-    const targetTx = 480 - focusX * targetScale;
-    const targetTy = 270 - focusY * targetScale;
+    const focusX = compactGraph.matches ? info.x : centerX + (info.x - centerX) * 0.65;
+    const focusY = centerY + (info.y - centerY) * 0.65;
+    const targetTx = centerX - focusX * targetScale;
+    const targetTy = centerY - focusY * targetScale;
 
     if (reducedMotion) {
       scale = targetScale;
@@ -331,16 +334,6 @@ if (root) {
       edge.classList.toggle('is-dim', filtering && !lit);
     }
 
-    for (const photon of photons) {
-      const s = photon.dataset.photonSource!;
-      const t = photon.dataset.photonTarget!;
-      const lit = focusId
-        ? s === focusId || t === focusId
-        : filtering && matchedSet.has(s) && matchedSet.has(t);
-      photon.classList.toggle('is-lit', lit);
-      photon.classList.toggle('is-dim', filtering && !lit);
-    }
-
     for (const node of nodes) {
       const id = node.dataset.nodeId!;
       node.classList.toggle('is-pinned', id === pinnedId);
@@ -394,6 +387,7 @@ if (root) {
       updateGraphState();
     });
     node.addEventListener('focus', () => {
+      if (compactGraph.matches && node.matches(':focus-visible')) smoothCenterNode(id);
       hoveredId = id;
       updateGraphState();
     });

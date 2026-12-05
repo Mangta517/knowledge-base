@@ -18,7 +18,7 @@ function isLightTheme(): boolean {
 }
 
 const MERMAID_FONT_FAMILY =
-  '"Source Sans 3 Variable", "Noto Sans SC Variable", "Source Han Sans SC", "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif';
+  "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
 let mermaidPromise: Promise<typeof import('mermaid')> | undefined;
 let fontsSettledPromise: Promise<unknown> | undefined;
@@ -54,35 +54,36 @@ async function getConfiguredMermaid() {
       themeVariables: light
         ? {
             background: 'transparent',
-            primaryColor: '#dff1fe',
-            primaryTextColor: '#0f172a',
-            primaryBorderColor: '#0284c7',
-            lineColor: '#47586e',
-            secondaryColor: '#e4f7ef',
-            tertiaryColor: '#f5f8fc',
-            noteBkgColor: '#fef3c7',
-            noteTextColor: '#78350f',
-            noteBorderColor: '#d97706',
-            actorBkg: '#fdfeff',
-            actorBorder: '#0284c7',
-            actorTextColor: '#0f172a',
-            signalColor: '#2f3e52',
+            primaryColor: '#f5f5f7',
+            primaryTextColor: '#1d1d1f',
+            primaryBorderColor: '#0071e3',
+            lineColor: '#86868b',
+            secondaryColor: '#eef5fd',
+            tertiaryColor: '#fbfbfd',
+            noteBkgColor: '#f5f5f7',
+            noteTextColor: '#424245',
+            noteBorderColor: '#d2d2d7',
+            actorBkg: '#ffffff',
+            actorBorder: '#0071e3',
+            actorTextColor: '#1d1d1f',
+            signalColor: '#424245',
             fontFamily: MERMAID_FONT_FAMILY,
           }
         : {
             background: 'transparent',
-            primaryColor: '#173857',
-            primaryTextColor: '#eef3fb',
-            primaryBorderColor: '#38bdf8',
-            lineColor: '#94a3b8',
-            secondaryColor: '#1b2a44',
-            tertiaryColor: '#223352',
-            noteBkgColor: '#3b2f17',
-            noteTextColor: '#fef3c7',
-            noteBorderColor: '#fbbf24',
-            actorBkg: '#1b273d',
-            actorBorder: '#38bdf8',
-            actorTextColor: '#eef3fb',
+            primaryColor: '#242426',
+            primaryTextColor: '#f5f5f7',
+            primaryBorderColor: '#2997ff',
+            lineColor: '#8e8e93',
+            secondaryColor: '#1c2a3a',
+            tertiaryColor: '#1c1c1e',
+            noteBkgColor: '#2c2c2e',
+            noteTextColor: '#e5e5ea',
+            noteBorderColor: '#3a3a3c',
+            actorBkg: '#1c1c1e',
+            actorBorder: '#2997ff',
+            actorTextColor: '#f5f5f7',
+            signalColor: '#d1d1d6',
             fontFamily: MERMAID_FONT_FAMILY,
           },
     });

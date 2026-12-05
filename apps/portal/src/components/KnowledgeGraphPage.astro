@@ -14,16 +14,11 @@ import {
 const { graph, byId, neighborsById } = loadKbData();
 
 const width = 960;
-const height = 540;
-const centerX = width / 2;
-const centerY = height / 2;
 
 const nodes = graph.nodes.map((node) => ({
   ...node,
-  x: centerX,
-  y: centerY,
-  vx: 0,
-  vy: 0,
+  x: 0,
+  y: 0,
   neighbors: new Set<string>(),
 }));
 type PositionedNode = (typeof nodes)[number];
@@ -54,76 +49,31 @@ const edges = Array.from(pairMap.values()).map((e) => ({
   isStructural: e.kinds.has('frontmatter'),
 }));
 
-function placeRing(types: GraphNode['type'][], radiusX: number, radiusY: number, offset = 0) {
-  const group = nodes.filter((node) => types.includes(node.type));
-  group.forEach((node, index) => {
-    const angle = offset + (2 * Math.PI * index) / Math.max(1, group.length);
-    node.x += radiusX * Math.cos(angle);
-    node.y += radiusY * Math.sin(angle);
+const columns: Array<{ title: string; types: GraphNode['type'][] }> = [
+  { title: '项目档案', types: ['project'] },
+  { title: '技术专题与复盘', types: ['topic', 'synthesis'] },
+  { title: '架构决策与排障', types: ['adr', 'troubleshooting'] },
+];
+const groups = columns.map(({ title, types }, index) => ({
+  title,
+  x: (index + 0.5) * width / columns.length,
+  items: nodes.filter((node) => types.includes(node.type)),
+}));
+const height = Math.max(420, ...groups.map(({ items }) => 68 + 56 * items.length));
+for (const group of groups) {
+  group.items.forEach((node, index) => {
+    node.x = group.x;
+    node.y = 56 + (index + 0.5) * (height - 72) / group.items.length;
   });
 }
 
-if (nodes.filter((node) => node.type === 'synthesis').length > 1) {
-  placeRing(['synthesis'], 65, 50);
-}
-placeRing(['topic'], 185, 118, -Math.PI / 4);
-placeRing(['project'], 335, 185, -Math.PI / 6);
-placeRing(['adr', 'troubleshooting'], 415, 222, Math.PI / 7);
-
-// Build-time deterministic elliptical force simulation
-for (let iteration = 0; iteration < 180; iteration++) {
-  const alpha = 1 - iteration / 180;
-  for (let i = 0; i < nodes.length; i++) {
-    const a = nodes[i];
-    for (let j = i + 1; j < nodes.length; j++) {
-      const b = nodes[j];
-      const dx = (b.x - a.x) / 170;
-      const dy = (b.y - a.y) / 78;
-      const distance = Math.hypot(dx, dy) || 0.01;
-      if (distance < 1.35) {
-        const push = ((1.35 - distance) / distance) * 6.5 * alpha;
-        const fx = dx * push * 1.15;
-        const fy = dy * push * 0.85;
-        a.vx -= fx;
-        a.vy -= fy;
-        b.vx += fx;
-        b.vy += fy;
-      }
-    }
+function connectionPath(a: PositionedNode, b: PositionedNode) {
+  if (a.x === b.x) {
+    const bend = a.x + (a.x > width / 2 ? -1 : 1) * 152;
+    return `M ${a.x} ${a.y} C ${bend} ${a.y}, ${bend} ${b.y}, ${b.x} ${b.y}`;
   }
-  for (const { source, target } of edges) {
-    const dx = target.x - source.x;
-    const dy = target.y - source.y;
-    const distance = Math.hypot(dx, dy) || 1;
-    const force = (distance - 175) * 0.012 * alpha;
-    const fx = (dx / distance) * force;
-    const fy = (dy / distance) * force;
-    source.vx += fx;
-    source.vy += fy;
-    target.vx -= fx;
-    target.vy -= fy;
-  }
-  for (const node of nodes) {
-    node.vx = (node.vx + (centerX - node.x) * 0.003 * alpha) * 0.75;
-    node.vy = (node.vy + (centerY - node.y) * 0.005 * alpha) * 0.75;
-    node.x = Math.max(98, Math.min(width - 98, node.x + node.vx));
-    node.y = Math.max(42, Math.min(height - 48, node.y + node.vy));
-  }
-}
-
-function shortLabel(node: PositionedNode) {
-  let prefix = '';
-  let label = node.title;
-  let limit = 12;
-  if (node.type === 'adr' || node.type === 'troubleshooting') {
-    prefix = node.id.split('-').slice(0, 2).join('-') + ' ';
-    label = node.title.split('·')[1]?.trim() || node.title;
-    limit = 8;
-  }
-  if (label.length > limit) {
-    label = label.slice(0, limit) + '…';
-  }
-  return prefix + label;
+  const middle = (a.x + b.x) / 2;
+  return `M ${a.x} ${a.y} C ${middle} ${a.y}, ${middle} ${b.y}, ${b.x} ${b.y}`;
 }
 
 const typeCounts: Record<string, number> = {};
@@ -232,58 +182,46 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   <div class="kb-graph-workspace">
     <div class="kb-graph-stage-col">
       <div class="kb-graph-stage kb-blueprint-canvas" data-graph-stage>
-        <svg viewBox={`0 0 ${width} ${height}`} aria-label="知识库节点关联图谱">
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-label="知识库节点关联图谱">
           <g data-graph-viewport>
-            <g aria-hidden="true" class="kb-graph-orbits">
-              <ellipse cx={centerX} cy={centerY} rx="185" ry="118" class="is-orbit-inner" />
-              <ellipse cx={centerX} cy={centerY} rx="335" ry="185" class="is-orbit-mid" />
-              <ellipse cx={centerX} cy={centerY} rx="425" ry="228" class="is-orbit-outer" />
-            </g>
-
             <g aria-hidden="true">
-              {edges.map(({ source, target, isStructural }, eIdx) => (
-                <g>
-                  <line
-                    class={`kb-graph-edge ${isStructural ? 'is-solid' : 'is-dashed'}`}
-                    x1={source.x.toFixed(1)}
-                    y1={source.y.toFixed(1)}
-                    x2={target.x.toFixed(1)}
-                    y2={target.y.toFixed(1)}
-                    data-source={source.id}
-                    data-target={target.id}
-                  />
-                  {isStructural && (
-                    <line
-                      class="kb-graph-photon"
-                      x1={source.x.toFixed(1)}
-                      y1={source.y.toFixed(1)}
-                      x2={target.x.toFixed(1)}
-                      y2={target.y.toFixed(1)}
-                      pathLength="100"
-                      style={`--photon-delay: ${-((eIdx % 9) * 0.42).toFixed(2)}s;`}
-                      data-photon-source={source.id}
-                      data-photon-target={target.id}
-                    />
-                  )}
-                </g>
+              {groups.map(({ title, x }) => (
+                <text x={x} y="32" text-anchor="middle" class="kb-column-title">{title}</text>
+              ))}
+              {edges.map(({ source, target, isStructural }) => (
+                <path
+                  class={`kb-graph-edge ${isStructural ? 'is-solid' : 'is-dashed'}`}
+                  d={connectionPath(source, target)}
+                  fill="none"
+                  data-source={source.id}
+                  data-target={target.id}
+                />
               ))}
             </g>
-
             {nodes.map((node, nIdx) => {
-              const radius = Math.min(16, 7.5 + Math.sqrt(node.neighbors.size) * 2.4);
-              const isHub = node.type === 'synthesis' || node.neighbors.size >= 5;
               return (
                 <a
-                  class={`kb-graph-node kb-type-${node.type} ${isHub ? 'is-hub' : ''}`}
+                  class={`kb-graph-node kb-type-${node.type}`}
                   href={withDocRoute(node.route)}
                   aria-label={`${TYPE_LABELS[node.type]}：${node.title}`}
                   data-node-id={node.id}
                   data-node-type={node.type}
                   style={`--node-delay: ${Math.min(nIdx * 24, 360)}ms; transform: translate(${node.x.toFixed(1)}px, ${node.y.toFixed(1)}px);`}
                 >
-                  <circle r={(radius + 5.5).toFixed(1)} class="kb-node-ring" />
-                  <circle r={radius.toFixed(1)} class="kb-node-core" />
-                  <text y={(radius + 15).toFixed(1)} text-anchor="middle">{shortLabel(node)}</text>
+                  <title>{node.title}</title>
+                  <rect x="-120" y="-18" width="240" height="36" rx="9" class="kb-node-box" />
+                  <g transform="translate(-104 0)" aria-hidden="true">
+                    {node.type === 'project' ? (
+                      <rect x="-4.5" y="-4.5" width="9" height="9" rx="2" class="kb-node-core" />
+                    ) : node.type === 'adr' ? (
+                      <path d="M0,-6 6,0 0,6 -6,0 Z" class="kb-node-core" />
+                    ) : (
+                      <circle r="4.5" class="kb-node-core" />
+                    )}
+                  </g>
+                  <foreignObject x="-91" y="-16" width="203" height="32" aria-hidden="true">
+                    <span class="kb-node-name">{node.title}</span>
+                  </foreignObject>
                 </a>
               );
             })}
@@ -294,7 +232,7 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
       <div class="kb-graph-legend">
         <span><i class="kb-legend-line is-solid"></i> 结构依赖</span>
         <span><i class="kb-legend-line is-dashed"></i> 双链引用</span>
-        <span class="kb-legend-tip">单击锁定 · 双击打开 · 滚轮缩放</span>
+        <span class="kb-legend-tip">点选锁定 · 再点打开 · 拖动画布</span>
       </div>
     </div>
 
@@ -363,7 +301,7 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   .kb-graph {
     display: flex;
     flex-direction: column;
-    gap: 0.82rem;
+    gap: 1.1rem;
   }
 
   .kb-graph-toolbar {
@@ -371,41 +309,49 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem;
+    gap: 0.75rem;
   }
 
   .kb-graph-filters {
     display: flex;
-    gap: 0.32rem;
+    gap: 0.35rem;
     flex-wrap: wrap;
   }
 
   .kb-graph-filters button {
     display: inline-flex;
-    gap: 0.32rem;
+    gap: 0.34rem;
     align-items: center;
-    padding: 0.26rem 0.58rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 999px;
-    color: var(--sl-color-gray-2);
-    background: var(--kb-surface);
+    padding: 0.26rem 0.75rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    color: var(--text-2);
+    background: rgba(0, 0, 0, 0.045);
     font: inherit;
-    font-size: var(--sl-text-xs);
+    font-size: 0.78rem;
+    font-weight: 500;
     cursor: pointer;
-    transition: border-color 0.16s, color 0.16s, transform 0.16s;
+    transition: background-color 0.16s var(--ease-out-quart), color 0.16s var(--ease-out-quart);
   }
 
-  .kb-graph-filters button:hover,
+  :global(:root:not([data-theme='light'])) .kb-graph-filters button {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .kb-graph-filters button:hover {
+    color: var(--text);
+    background: rgba(0, 0, 0, 0.08);
+  }
+
   .kb-graph-filters button[aria-pressed='true'] {
-    color: var(--kb-accent);
-    border-color: var(--kb-accent);
-    background: var(--kb-project-soft);
-    transform: translateY(-1px);
+    color: var(--sl-color-black);
+    background: var(--text);
+    font-weight: 600;
   }
 
   .kb-graph-dot {
-    width: 0.46rem;
-    height: 0.46rem;
+    width: 0.42rem;
+    height: 0.42rem;
     border-radius: 50%;
     background: var(--kb-type-color);
     flex-shrink: 0;
@@ -414,53 +360,69 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   .kb-graph-tools {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    flex: 1 1 24rem;
+    flex: 1 1 22rem;
     align-items: center;
     gap: 0.65rem;
   }
 
   .kb-graph-zoom-btns {
     display: inline-flex;
-    gap: 0.24rem;
+    gap: 2px;
+    padding: 3px;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-graph-zoom-btns {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .kb-graph-zoom-btns button {
-    padding: 0.24rem 0.52rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 0.36rem;
-    background: var(--kb-surface);
-    color: var(--sl-color-gray-2);
+    padding: 0.22rem 0.65rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--text-2);
     font: inherit;
-    font-size: var(--sl-text-xs);
+    font-size: 0.78rem;
+    font-weight: 550;
     cursor: pointer;
-    transition: border-color 0.15s, color 0.15s;
+    transition: background-color 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
   }
 
   .kb-graph-zoom-btns button:hover {
-    border-color: var(--kb-accent);
-    color: var(--kb-accent);
+    background: var(--surface);
+    color: var(--text);
   }
 
   .kb-graph-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 0.85rem;
+    gap: 1rem;
     align-items: start;
   }
 
   @media (min-width: 68rem) {
     .kb-graph-workspace {
-      grid-template-columns: minmax(0, 1fr) 18.5rem;
+      grid-template-columns: minmax(0, 1fr) 19rem;
     }
   }
 
   .kb-graph-stage {
     overflow: hidden;
-    border: 1px solid var(--kb-border);
-    border-radius: var(--kb-radius-medium);
-    box-shadow: var(--kb-shadow-sm);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background-color: var(--surface);
+    box-shadow: var(--sh-panel);
     cursor: grab;
     touch-action: none;
+  }
+
+  @media (max-width: 42rem) {
+    .kb-graph-stage.is-interactive svg {
+      aspect-ratio: 1;
+      height: auto;
+    }
   }
 
   .kb-graph-stage.is-panning {
@@ -474,19 +436,11 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     user-select: none;
   }
 
-  .kb-graph-orbits ellipse {
-    fill: none;
-    stroke: var(--kb-border);
-    stroke-width: 1;
-    stroke-dasharray: 5 7;
-    opacity: 0.62;
-  }
-
   .kb-graph-edge {
-    stroke: var(--sl-color-gray-4);
+    stroke: var(--faint);
     stroke-width: 1.25;
-    stroke-opacity: 0.42;
-    transition: opacity 0.2s, stroke 0.2s, stroke-width 0.2s;
+    stroke-opacity: 0.65;
+    transition: opacity 0.2s var(--ease-out-quart), stroke 0.2s var(--ease-out-quart), stroke-width 0.2s var(--ease-out-quart);
   }
 
   .kb-graph-edge.is-dashed {
@@ -494,56 +448,9 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   }
 
   .kb-graph-edge.is-lit {
-    stroke: var(--kb-accent);
-    stroke-width: 2.2;
-    stroke-opacity: 0.92;
-    stroke-dasharray: 6 4;
-  }
-
-  /* Ambient & Focused Signal Photons Gliding Along Structural Links */
-  .kb-graph-photon {
-    stroke: var(--kb-accent);
-    stroke-width: 2.8;
-    stroke-linecap: round;
-    stroke-dasharray: 4 96;
-    opacity: 0.34;
-    pointer-events: none;
-    animation-delay: var(--photon-delay, 0s);
-    transition: opacity 0.2s, stroke-width 0.2s;
-  }
-
-  .kb-graph-photon.is-lit {
-    stroke: var(--kb-topic);
-    stroke-width: 4.2;
-    opacity: 1;
-    animation-duration: 1.25s;
-  }
-
-  .kb-graph-photon.is-dim {
-    opacity: 0;
-  }
-
-  @keyframes kbPhotonGlide {
-    from {
-      stroke-dashoffset: 100;
-    }
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-
-  .kb-graph-node {
-    animation: kbNodeFadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: var(--node-delay, 0ms);
-  }
-
-  @keyframes kbNodeFadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-opacity: 1;
   }
 
   .kb-graph-node.is-dim,
@@ -551,75 +458,66 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     opacity: 0.14;
   }
 
-  .kb-graph-node .kb-node-core {
-    fill: var(--kb-type-color);
-    stroke: var(--kb-surface);
-    stroke-width: 1.8;
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: stroke-width 0.18s, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  .kb-graph-stage-col {
+    min-width: 0;
   }
 
-  .kb-graph-node .kb-node-ring {
-    fill: var(--kb-type-soft);
-    stroke: transparent;
-    stroke-width: 1.8;
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: opacity 0.2s, stroke 0.2s;
-  }
-
-  .kb-graph-node.is-hub:not(.is-dim) .kb-node-ring {
-    opacity: 0.32;
-    stroke: var(--kb-type-color);
-  }
-
-  .kb-graph-node.is-pinned .kb-node-ring {
-    stroke: var(--kb-type-color);
-    opacity: 0.92;
-  }
-
-  .kb-graph-node text {
-    fill: var(--sl-color-gray-2);
-    font-size: 11.4px;
+  .kb-column-title {
+    fill: var(--text-3);
+    font-family: var(--font-display);
+    font-size: 13px;
     font-weight: 600;
-    stroke: var(--kb-canvas-bg);
-    stroke-width: 3.2;
-    paint-order: stroke;
+    letter-spacing: 0.02em;
   }
 
-  .kb-graph-node:is(:hover, :focus-visible, .is-pinned) .kb-node-core {
-    stroke: var(--sl-color-white);
-    stroke-width: 2.3;
-    transform: scale(1.14);
+  .kb-node-box {
+    fill: var(--surface);
+    stroke: var(--kb-border-strong);
+    stroke-width: 1;
+    transition: stroke 0.16s var(--ease-out-quart), fill 0.16s var(--ease-out-quart);
   }
 
-  .kb-graph-node:is(:hover, :focus-visible, .is-pinned) .kb-node-ring {
-    opacity: 0.88;
-    stroke: var(--kb-type-color);
+  .kb-node-core {
+    fill: var(--kb-type-color);
   }
 
-  .kb-graph-node:is(:hover, :focus-visible, .is-pinned) text {
-    fill: var(--sl-color-white);
+  .kb-node-name {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    line-height: 32px;
+    color: var(--text);
+    font-size: 13.5px;
+    font-weight: 550;
+  }
+
+  .kb-graph-node:is(:hover, :focus-visible, .is-pinned) .kb-node-box {
+    stroke: var(--accent);
+    stroke-width: 2;
+    fill: var(--sl-color-accent-low);
+  }
+
+  .kb-graph-node:is(:hover, :focus-visible, .is-pinned) .kb-node-name {
+    color: var(--accent-link);
   }
 
   .kb-graph-legend {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem 0.9rem;
-    margin-top: 0.45rem;
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-xs);
+    gap: 0.35rem 1rem;
+    margin-top: 0.6rem;
+    color: var(--text-3);
+    font-size: 0.76rem;
   }
 
   .kb-legend-line {
     display: inline-block;
     width: 1.1rem;
     vertical-align: middle;
-    margin-right: 0.22rem;
-    border-top: 2px solid var(--sl-color-gray-3);
+    margin-right: 0.25rem;
+    border-top: 2px solid var(--text-3);
   }
 
   .kb-legend-line.is-dashed {
@@ -628,85 +526,83 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
 
   .kb-legend-tip {
     margin-left: auto;
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
   }
 
-  /* Inspector Card */
+  /* Inspector Panel — Unified White Panel */
   .kb-graph-inspector {
     min-width: 0;
-    padding: 0.92rem 1rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 0.78rem;
-    background: var(--kb-surface);
-    box-shadow: var(--kb-shadow-sm);
+    padding: 1.15rem 1.2rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-panel);
+    background: var(--surface);
+    box-shadow: var(--sh-panel);
   }
 
   .kb-inspector-status-row {
     display: flex;
     align-items: center;
-    gap: 0.42rem;
+    gap: 0.5rem;
   }
 
   .kb-live-beacon {
-    width: 0.46rem;
-    height: 0.46rem;
+    width: 7px;
+    height: 7px;
     border-radius: 50%;
-    background: var(--kb-topic);
-    box-shadow: 0 0 0 3px var(--kb-topic-soft);
+    background: var(--live);
+    animation: pulse-dot 2.2s infinite;
     flex-shrink: 0;
   }
 
   .kb-inspector-title {
     margin: 0;
-    font-family: var(--sl-font-mono);
-    font-size: 0.74rem;
-    font-weight: 700;
-    letter-spacing: 0.03em;
-    color: var(--sl-color-white);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
   }
 
-  /* Animated Visual Distribution Bars */
   .kb-inspector-bars {
     display: flex;
     flex-direction: column;
-    gap: 0.36rem;
-    margin: 0.72rem 0 0.65rem;
+    gap: 0.3rem;
+    margin: 0.85rem 0 0.75rem;
   }
 
   .kb-dist-row {
     display: grid;
-    grid-template-columns: 4.2rem minmax(0, 1fr) 1.5rem;
+    grid-template-columns: 4.5rem minmax(0, 1fr) 1.5rem;
     align-items: center;
-    gap: 0.45rem;
-    padding: 0.24rem 0.36rem;
-    border: 1px solid transparent;
-    border-radius: 0.38rem;
+    gap: 0.5rem;
+    padding: 0.32rem 0.45rem;
+    border: 0;
+    border-radius: var(--r-chip);
     background: transparent;
-    color: var(--sl-color-gray-2);
+    color: var(--text-2);
     font: inherit;
-    font-size: 0.72rem;
+    font-size: 0.76rem;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition: background-color 0.15s var(--ease-out-quart), color 0.15s var(--ease-out-quart);
   }
 
   .kb-dist-row:hover,
   .kb-dist-row.is-active {
-    background: var(--kb-surface-elevated);
-    border-color: color-mix(in srgb, var(--kb-type-color) 45%, var(--kb-border));
-    color: var(--sl-color-white);
+    background: var(--hover);
+    color: var(--text);
   }
 
   .kb-dist-label {
     text-align: left;
-    font-weight: 600;
+    font-weight: 550;
     white-space: nowrap;
   }
 
   .kb-dist-track {
     height: 5px;
-    border-radius: 999px;
-    background: var(--kb-surface-elevated);
+    border-radius: var(--r-pill);
+    background: var(--track);
     overflow: hidden;
   }
 
@@ -714,34 +610,23 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     display: block;
     height: 100%;
     width: var(--bar-pct, 50%);
-    border-radius: 999px;
-    background: var(--kb-type-color);
-    transform-origin: left center;
-    animation: kbDistGrow 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-    animation-delay: calc(var(--bar-idx, 0) * 65ms);
-  }
-
-  @keyframes kbDistGrow {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
+    border-radius: var(--r-pill);
+    background: var(--accent);
   }
 
   .kb-dist-num {
     text-align: right;
-    font-family: var(--sl-font-mono);
-    font-size: 0.68rem;
-    color: var(--sl-color-gray-3);
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-inspector-desc {
     margin: 0;
-    color: var(--sl-color-gray-3);
-    font-size: 0.72rem;
-    line-height: 1.5;
+    color: var(--text-3);
+    font-size: 0.78rem;
+    line-height: 1.55;
   }
 
   .kb-inspector-head {
@@ -753,61 +638,67 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
 
   .kb-inspector-badge {
     display: inline-block;
-    padding: 0.08rem 0.46rem;
-    border-radius: 999px;
-    border: 1px solid var(--kb-type-color);
-    background: var(--kb-type-soft);
-    color: var(--kb-type-color);
-    font-size: 0.68rem;
-    font-weight: 700;
+    padding: 0.14rem 0.58rem;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-2);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-inspector-badge {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .kb-inspector-clear {
-    padding: 0.1rem 0.4rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 0.3rem;
+    padding: 0.16rem 0.55rem;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-pill);
     background: transparent;
-    color: var(--sl-color-gray-3);
+    color: var(--text-2);
     font: inherit;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     cursor: pointer;
   }
 
   .kb-inspector-clear:hover {
-    border-color: var(--kb-accent);
-    color: var(--kb-accent);
+    border-color: var(--accent);
+    color: var(--accent-link);
   }
 
   .kb-detail-title {
-    margin: 0.45rem 0 0;
-    font-size: 0.96rem;
-    line-height: 1.38;
-    color: var(--sl-color-white);
+    margin: 0.55rem 0 0;
+    font-size: 1.04rem;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.36;
+    color: var(--text);
   }
 
   .kb-detail-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-top: 0.32rem;
+    gap: 0.35rem;
+    margin-top: 0.4rem;
   }
 
   .kb-graph-inspector :global(.kb-detail-stat) {
-    padding: 0.05rem 0.38rem;
-    border-radius: 0.25rem;
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--r-chip);
     background: var(--kb-surface-elevated);
-    color: var(--sl-color-gray-3);
-    font-family: var(--sl-font-mono);
-    font-size: 0.66rem;
+    color: var(--text-3);
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .kb-detail-desc {
-    margin: 0.42rem 0 0;
-    color: var(--sl-color-gray-2);
-    font-size: 0.76rem;
-    line-height: 1.52;
+    margin: 0.5rem 0 0;
+    color: var(--text-2);
+    font-size: 0.82rem;
+    line-height: 1.55;
     display: -webkit-box;
-    -webkit-line-clamp: 2;
+    -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }
@@ -815,11 +706,10 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   .kb-detail-ts-box:not([hidden]) {
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    margin-top: 0.48rem;
-    padding: 0.42rem 0.52rem;
-    border-radius: 0.46rem;
-    border: 1px solid var(--kb-border);
+    gap: 0.36rem;
+    margin-top: 0.6rem;
+    padding: 0.58rem 0.68rem;
+    border-radius: var(--r-thumb);
     background: var(--kb-surface-elevated);
   }
 
@@ -827,33 +717,33 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
-    gap: 0.35rem;
+    gap: 0.4rem;
   }
 
   .kb-graph-inspector :global(.kb-detail-ts-key) {
-    padding: 0.03rem 0.32rem;
-    border-radius: 0.22rem;
-    font-size: 0.63rem;
-    font-weight: 700;
+    padding: 0.06rem 0.36rem;
+    border-radius: var(--r-chip);
+    font-size: 0.65rem;
+    font-weight: 650;
     line-height: 1.3;
     white-space: nowrap;
   }
 
   .kb-graph-inspector :global(.kb-detail-ts-row.is-cause .kb-detail-ts-key) {
-    background: var(--kb-troubleshooting-soft);
-    color: var(--kb-troubleshooting-ink);
+    background: var(--heat-bg);
+    color: var(--heat);
   }
 
   .kb-graph-inspector :global(.kb-detail-ts-row.is-locate .kb-detail-ts-key) {
-    background: var(--kb-project-soft);
-    color: var(--kb-project-ink);
+    background: var(--sl-color-accent-low);
+    color: var(--accent-link);
   }
 
   .kb-graph-inspector :global(.kb-detail-ts-val) {
     margin: 0;
-    color: var(--sl-color-gray-1);
-    font-size: 0.71rem;
-    line-height: 1.45;
+    color: var(--text-body);
+    font-size: 0.74rem;
+    line-height: 1.46;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
@@ -863,62 +753,60 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   .kb-detail-flow:not([hidden]) {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-top: 0.48rem;
+    gap: 0.3rem;
+    margin-top: 0.55rem;
   }
 
   .kb-graph-inspector :global(.kb-detail-flow-chip) {
-    padding: 0.1rem 0.42rem;
-    border-radius: 0.3rem;
-    border: 1px solid color-mix(in srgb, var(--kb-type-color) 32%, var(--kb-border));
-    background: var(--kb-type-soft, var(--kb-surface-elevated));
-    color: var(--kb-type-ink, var(--sl-color-gray-1));
-    font-size: 0.67rem;
-    font-weight: 600;
-    animation: kbFadeSlideUp 0.2s ease backwards;
-    animation-delay: calc(var(--chip-idx, 0) * 35ms);
+    padding: 0.14rem 0.52rem;
+    border-radius: var(--r-pill);
+    background: var(--kb-surface-elevated);
+    color: var(--text-2);
+    font-size: 0.7rem;
+    font-weight: 550;
   }
 
   .kb-detail-cta {
-    display: inline-block;
-    margin-top: 0.58rem;
-    padding: 0.3rem 0.68rem;
-    border-radius: 0.4rem;
-    border: 1px solid var(--sl-color-accent);
-    background: var(--sl-color-accent-low);
-    color: var(--sl-color-accent-high);
-    font-size: var(--sl-text-xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.35rem;
+    margin-top: 0.75rem;
+    padding: 0 1rem;
+    border-radius: var(--r-pill);
+    border: 0;
+    background: var(--accent);
+    color: #ffffff;
+    font-size: 0.82rem;
     font-weight: 600;
     text-decoration: none;
-    transition: transform 0.15s, border-color 0.15s;
+    transition: background-color 0.16s var(--ease-out-quart);
   }
 
   .kb-detail-cta:hover {
-    border-color: var(--kb-accent);
-    color: var(--kb-accent);
-    transform: translateY(-1px);
+    background: var(--accent-link);
   }
 
   .kb-detail-rels {
-    margin-top: 0.7rem;
-    padding-top: 0.58rem;
-    border-top: 1px solid var(--kb-border);
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--hairline);
   }
 
   .kb-detail-rels h3 {
-    margin: 0 0 0.35rem;
-    font-size: 0.7rem;
-    color: var(--sl-color-gray-3);
+    margin: 0 0 0.45rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-3);
   }
 
   .kb-detail-rels ul {
     list-style: none;
     margin: 0;
-    padding: 0 0.15rem 0 0;
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 0.24rem;
-    max-height: 13rem;
+    max-height: 13.5rem;
     overflow-y: auto;
     overflow-x: hidden;
   }
@@ -932,40 +820,43 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
     min-width: 0;
   }
 
+  .kb-detail-rels :global(li + li) {
+    border-top: 1px solid var(--hairline);
+  }
+
   .kb-detail-rels :global(.kb-rel-focus-btn) {
     display: inline-flex;
     flex: 1 1 0%;
     align-items: center;
-    gap: 0.32rem;
+    gap: 0.38rem;
     min-width: 0;
     overflow: hidden;
-    padding: 0.18rem 0.26rem;
+    padding: 0.38rem 0.25rem;
     border: 0;
-    border-radius: 0.3rem;
+    border-radius: var(--r-chip);
     background: transparent;
-    color: var(--sl-color-gray-2);
+    color: var(--text-2);
     font: inherit;
-    font-size: var(--sl-text-xs);
+    font-size: 0.76rem;
     text-align: left;
     cursor: pointer;
   }
 
   .kb-detail-rels :global(.kb-rel-focus-btn:hover) {
-    background: var(--kb-surface-elevated);
-    color: var(--kb-accent);
+    color: var(--accent-link);
   }
 
   .kb-detail-rels :global(.kb-graph-dot) {
-    width: 0.44rem;
-    height: 0.44rem;
+    width: 0.42rem;
+    height: 0.42rem;
     border-radius: 50%;
     background: var(--kb-type-color);
     flex-shrink: 0;
   }
 
   .kb-detail-rels :global(.kb-rel-kind) {
-    color: var(--sl-color-gray-4);
-    font-size: 0.66rem;
+    color: var(--text-3);
+    font-size: 0.68rem;
     flex-shrink: 0;
   }
 
@@ -977,10 +868,10 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
 
   .kb-detail-rels :global(.kb-rel-open) {
     flex-shrink: 0;
-    padding: 0.08rem 0.3rem;
-    color: var(--kb-accent);
-    font-family: var(--sl-font-mono);
-    font-size: 0.72rem;
+    padding: 0.1rem 0.35rem;
+    color: var(--accent-link);
+    font-family: var(--mono);
+    font-size: 0.74rem;
     text-decoration: none;
   }
 

@@ -16,7 +16,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
 
 <div class="kb-chrome">
   <a class="kb-brand" href={withBase('/')} aria-label="Mangta 工程知识库首页">
-    <img src={withBase('/favicon.svg')} width="30" height="30" alt="" />
+    <img src={withBase('/favicon.svg')} width="28" height="28" alt="" />
     <strong>Mangta <span>工程知识库</span></strong>
   </a>
   <nav class="kb-primary-nav print:hidden" aria-label="主导航">
@@ -37,12 +37,30 @@ const current = Astro.url.pathname.replace(/\/$/, '');
       <Icon name="sun" />
     </button>
     <div class="kb-appearance-menu" id="kb-appearance" popover="auto">
-      <span>主题</span>
-      <ThemeSelect />
-      <CustomSocialIcons />
+      <div class="kb-appearance-row">
+        <span class="kb-appearance-label">外观主题</span>
+        <ThemeSelect />
+      </div>
+      <div class="kb-appearance-row">
+        <span class="kb-appearance-label">画布与链接</span>
+        <div class="kb-appearance-actions">
+          <CustomSocialIcons />
+        </div>
+      </div>
     </div>
   </div>
 </div>
+
+<script>
+  const header = document.querySelector<HTMLElement>('header.header');
+  if (header) {
+    const syncScrollEdge = () => {
+      header.classList.toggle('is-scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', syncScrollEdge, { passive: true });
+    syncScrollEdge();
+  }
+</script>
 
 <style>
   .kb-chrome {
@@ -50,57 +68,85 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 0 1rem;
+    max-width: var(--max-grid);
+    margin-inline: auto;
     height: 100%;
   }
 
   .kb-brand {
     display: inline-flex;
     align-items: center;
-    gap: 0.62rem;
+    gap: 0.56rem;
     justify-self: start;
     min-width: 0;
-    color: var(--sl-color-white);
-    font-size: 1.05rem;
+    color: var(--text);
+    font-size: 0.96rem;
+    letter-spacing: -0.015em;
     text-decoration: none;
   }
 
   .kb-brand img {
-    border-radius: 0.5rem;
+    border-radius: var(--r-chip);
     flex: none;
   }
 
   .kb-brand strong {
+    font-weight: 650;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .kb-brand span {
-    font-weight: 580;
+    margin-inline-start: 0.35em;
+    padding-inline-start: 0.58em;
+    border-inline-start: 1px solid var(--hairline);
+    color: var(--text-2);
+    font-size: 0.88em;
+    font-weight: 500;
   }
 
   .kb-primary-nav {
     display: flex;
     justify-content: center;
+    align-items: center;
     gap: 0.25rem;
   }
 
   .kb-primary-nav a {
-    display: grid;
-    min-height: 2.75rem;
-    place-items: center;
-    padding-inline: 0.9rem;
-    border-radius: 0.65rem;
-    color: var(--sl-color-gray-2);
-    font-size: 0.91rem;
-    font-weight: 620;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding-inline: 0.85rem;
+    border-radius: var(--r-pill);
+    color: var(--text-2);
+    font-size: 0.85rem;
+    font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
+    transition:
+      color 0.18s var(--ease-out-quart),
+      background-color 0.18s var(--ease-out-quart);
   }
 
-  .kb-primary-nav a:is(:hover, [aria-current='page']) {
-    background: var(--kb-project-soft);
-    color: var(--sl-color-accent-high);
+  .kb-primary-nav a:hover {
+    color: var(--text);
+    background: rgba(0, 0, 0, 0.045);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-primary-nav a:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .kb-primary-nav a[aria-current='page'] {
+    color: var(--text);
+    background: rgba(0, 0, 0, 0.06);
+    font-weight: 600;
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-primary-nav a[aria-current='page'] {
+    background: rgba(255, 255, 255, 0.12);
   }
 
   .kb-header-tools {
@@ -111,44 +157,105 @@ const current = Astro.url.pathname.replace(/\/$/, '');
   }
 
   .kb-header-search {
-    width: min(100%, 15rem);
+    width: min(100%, 13.5rem);
   }
 
   .kb-appearance-toggle {
     display: grid;
-    min-height: 2.75rem;
-    min-width: 2.75rem;
+    min-height: 2.25rem;
+    min-width: 2.25rem;
     place-items: center;
-    border: 1px solid var(--kb-border);
-    border-radius: 0.75rem;
-    background: var(--kb-surface);
-    color: var(--sl-color-gray-2);
-    font-size: 1.2rem;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: rgba(0, 0, 0, 0.05);
+    color: var(--text-2);
+    font-size: 1.05rem;
     cursor: pointer;
+    transition:
+      background-color 0.18s var(--ease-out-quart),
+      color 0.18s var(--ease-out-quart);
   }
 
   .kb-appearance-toggle:hover {
-    background: var(--kb-surface-elevated);
+    background: rgba(0, 0, 0, 0.09);
+    color: var(--text);
   }
 
+  :global(:root:not([data-theme='light'])) .kb-appearance-toggle {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  :global(:root:not([data-theme='light'])) .kb-appearance-toggle:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Liquid Glass Materialize Popover (motion.md §4-§5) */
   .kb-appearance-menu {
-    inset: 3.6rem var(--sl-nav-pad-x) auto auto;
+    inset: 3.75rem var(--pad-x) auto auto;
     margin: 0;
-    max-width: calc(100% - 2rem);
-    padding: 0.8rem;
-    border: 1px solid var(--kb-border);
-    border-radius: 0.95rem;
-    background: var(--kb-surface);
-    color: var(--sl-color-white);
-    box-shadow: var(--kb-shadow-hover);
-    font-size: 0.91rem;
+    min-width: 15.5rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0;
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-card);
+    background: var(--kb-glass-surface);
+    color: var(--text);
+    box-shadow: var(--sh-overlay);
+    font-size: 0.85rem;
+    transform-origin: top right;
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+    transition:
+      opacity 0.32s var(--ease-spring),
+      transform 0.32s var(--ease-spring),
+      overlay 0.32s allow-discrete,
+      display 0.32s allow-discrete;
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    .kb-appearance-menu {
+      backdrop-filter: saturate(180%) blur(22px);
+      -webkit-backdrop-filter: saturate(180%) blur(22px);
+    }
   }
 
   .kb-appearance-menu:popover-open {
-    display: grid;
-    grid-template-columns: auto auto;
-    gap: 0.4rem 0.65rem;
+    display: flex;
+    flex-direction: column;
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    .kb-appearance-menu:popover-open {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+    }
+  }
+
+  .kb-appearance-row {
+    display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.9rem;
+    padding: 0.8rem 1rem;
+  }
+
+  .kb-appearance-row + .kb-appearance-row {
+    border-top: 1px solid var(--hairline);
+  }
+
+  .kb-appearance-label {
+    color: var(--text-2);
+    font-size: 0.82rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .kb-appearance-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   @media (max-width: 67.99rem) {
@@ -162,15 +269,22 @@ const current = Astro.url.pathname.replace(/\/$/, '');
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 0.2rem;
     }
 
     .kb-primary-nav a {
-      padding-inline: 0.15rem;
-      font-size: 0.86rem;
+      min-height: 2.5rem;
+      padding-inline: 0.25rem;
+      font-size: 0.84rem;
+    }
+
+    .kb-appearance-toggle {
+      min-height: 2.75rem;
+      min-width: 2.75rem;
     }
 
     .kb-appearance-menu {
-      inset-block-start: 3.2rem;
+      inset-block-start: 3.35rem;
     }
   }
 
@@ -180,7 +294,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     }
 
     .kb-chrome {
-      column-gap: 0.3rem;
+      column-gap: 0.35rem;
     }
   }
 
