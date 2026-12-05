@@ -9,7 +9,7 @@
   border: 1px solid var(--kb-border);
   background-color: var(--kb-canvas-bg);
   background-image: radial-gradient(var(--kb-canvas-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background-size: 20px 20px;
   box-shadow: var(--kb-shadow-sm);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
@@ -21,11 +21,6 @@
 
 .kb-mermaid-wrap[data-rendered='1'] .kb-mermaid-stage svg {
   animation: kbFadeSlideUp 0.28s ease-out;
-}
-
-.kb-mermaid-wrap:hover .kb-mermaid-stage svg :is(.flowchart-link, .messageLine0, .messageLine1, .transition) {
-  stroke-dasharray: 6 3;
-  animation: kbDashFlow 1.1s linear infinite;
 }
 
 .kb-mermaid-toolbar:not([hidden]) {

@@ -134,263 +134,279 @@ const thirdStatLabel =
     ]}
   />
 
-  <!-- Interactive Filter & View Toolbar -->
-  <section class="kb-ev-toolbar kb-workspace-tools" aria-label="C 源码筛选控制">
-    <div class="kb-ev-toolbar-row">
-      <div class="kb-ev-mode-switch" role="group" aria-label="列表聚合视图">
-        <button
-          type="button"
-          class="kb-ev-mode-btn is-active"
-          data-ev-mode="walkthrough"
-          aria-pressed="true"
-        >
-          源码精讲 ({totalAnchors})
-        </button>
-        <button type="button" class="kb-ev-mode-btn" data-ev-mode="files" aria-pressed="false">
-          按 C 文件聚合 ({totalUniqueCFiles})
-        </button>
-      </div>
-
-      <div class="kb-ev-ext-switch" role="group" aria-label="按 C 文件后缀筛选">
-        <button type="button" class="kb-ev-mode-btn is-active" data-ev-ext="all" aria-pressed="true">
-          全部 C ({totalAnchors})
-        </button>
-        <button type="button" class="kb-ev-mode-btn" data-ev-ext="source" aria-pressed="false">
-          .c 实现 ({cSourceCount})
-        </button>
-        <button type="button" class="kb-ev-mode-btn" data-ev-ext="header" aria-pressed="false">
-          .h 头文件 ({cHeaderCount})
-        </button>
-      </div>
-
-      <div class="kb-ev-search-wrap">
-        <WorkspaceSearch
-          placeholder="搜索函数、文件或代码"
-          aria-label="筛选 C 源码精讲"
-          data-ev-search
-        />
-        {hasAnyInlineCode && (
-          <button
-            type="button"
-            class="kb-ev-bulk-btn"
-            data-c-toggle-all
-            aria-pressed="false"
-            hidden
-            title="一键展开或收起当前筛选结果中的所有 C 代码块"
-          >
-            展开全部代码
-          </button>
-        )}
-        <span class="kb-ev-match-count" data-ev-count aria-live="polite">
-          显示 {totalAnchors} / {totalAnchors}
-        </span>
-        <button type="button" class="kb-ev-reset" data-ev-reset hidden>
-          重置 ✕
-        </button>
-      </div>
-    </div>
-
-    {categories.length > 0 && (
-      <div class="kb-ev-filter-row" role="group" aria-label="按工程机制分类筛选">
-        <span class="kb-ev-filter-label">机制主题</span>
-        <button type="button" class="kb-ev-chip is-active" data-ev-cat="all" aria-pressed="true">
-          全部主题 ({totalAnchors})
-        </button>
-        {categories.map((cat) => (
-          <button
-            type="button"
-            class="kb-ev-chip kb-type-adr"
-            data-ev-cat={cat.name}
-            aria-pressed="false"
-          >
-            <span class="kb-ev-dot" aria-hidden="true"></span>
-            {cat.name} ({cat.count})
-          </button>
-        ))}
-      </div>
-    )}
-
-    <div class="kb-ev-filter-row" role="group" aria-label="按关联文档类型筛选">
-      <span class="kb-ev-filter-label">关联文档</span>
-      <button type="button" class="kb-ev-chip is-active" data-ev-type="all" aria-pressed="true">
-        全部类型 ({totalAnchors})
-      </button>
-      {docTypesOrder.map((t) => (
-        <button
-          type="button"
-          class={`kb-ev-chip kb-type-${t}`}
-          data-ev-type={t}
-          aria-pressed="false"
-        >
-          <span class="kb-ev-dot" aria-hidden="true"></span>
-          {TYPE_LABELS[t]} ({typeCounts[t] || 0})
-        </button>
-      ))}
-    </div>
-  </section>
-
-  <div class="kb-ev-scope-banner">
-    {(driverAnchorCount > 0 || driverGuides.length > 0) && (
-      <div class="kb-ev-driver-bar" aria-label="外设驱动配置与源码直达">
-        <span class="kb-ev-driver-tag">外设驱动配置</span>
-        {driverAnchorCount > 0 && (
-          <button
-            type="button"
-            class="kb-ev-driver-btn"
-            data-ev-driver-toggle
-            aria-pressed="false"
-            title="一键切换仅看「外设驱动」分类源码精讲"
-          >
-            <span>仅看外设驱动源码</span>
-            <span class="kb-ev-driver-count">{driverAnchorCount}</span>
-          </button>
-        )}
-        {driverGuides.map((guide) => (
-          <a
-            class="kb-ev-driver-link"
-            href={guide.href}
-            title={`阅读按手册整理的驱动配置步骤：${guide.title}`}
-          >
-            {guide.label} →
-          </a>
-        ))}
-      </div>
-    )}
-  </div>
-
-  <details class="kb-ev-repositories">
-    <summary>按公开仓库筛选</summary>
-    <div class="kb-ev-repo-bars" aria-label="各公开仓库 C 源码锚点分布">
-      {repoSummaries.map((r) => {
-        const pct = Math.max(8, Math.round((r.count / maxRepoCount) * 100));
-        return (
-          <button
-            type="button"
-            class="kb-ev-repo-row"
-            data-ev-repo-btn={r.repo.toLowerCase()}
-            aria-pressed="false"
-            title={`点击筛选 ${r.repo}（${r.count} 处 C 源码锚点 / ${r.uniqueFiles.size} 个 .c/.h 文件）`}
-          >
-            <span class="kb-ev-repo-name">{r.projectId || r.repo}</span>
-            <span class="kb-ev-repo-sha">@{r.commit.slice(0, 7)}</span>
-            <span class="kb-ev-repo-track" aria-hidden="true">
-              <span class="kb-ev-repo-fill" style={`width: ${pct}%;`}></span>
-            </span>
-            <span class="kb-ev-repo-count">
-              {r.count} 处 · {r.uniqueFiles.size} 文件
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  </details>
-
-  <!-- Mode 1: Inline C-Source Engineering Walkthrough Cards -->
-  <div class="kb-ev-list" data-ev-panel="walkthrough">
-    {anchors.map((anchor) => (
-      <CSourceCard anchor={anchor} />
-    ))}
-  </div>
-
-  <!-- Mode 2: Deduplicated Unique C Files (.c / .h) -->
-  <div class="kb-ev-list" data-ev-panel="files" hidden>
-    {uniqueCFiles.map((file) => (
-      <article
-        class="kb-ev-card kb-ev-file-card kb-type-project"
-        data-ev-item="files"
-        data-repo={file.repo.toLowerCase()}
-        data-ext={file.fileKind}
-        data-categories={file.categories.join(',')}
-        data-types={file.docTypes.join(',')}
-        data-search={file.searchKey}
-      >
-        <div class="kb-ev-card-head">
-          <div class="kb-ev-card-meta">
-            <span class={`kb-ev-kind ${file.fileKind === 'header' ? 'is-header' : 'is-source'}`}>
-              {file.fileKind === 'header' ? '.H' : '.C'}
-            </span>
-            <code class="kb-ev-path" title={file.path}>
-              {file.path}
-            </code>
-          </div>
-          <div class="kb-ev-file-actions">
-            <span class="kb-ev-ref-badge">{file.anchors.length} 处锚点</span>
-            {file.inlineCodeCount > 0 && (
-              <span class="kb-ev-code-badge">{file.inlineCodeCount} 段直出代码</span>
-            )}
-            <span class="kb-ev-repo-pill" title={`固定提交 ${file.commit}`}>
-              {file.projectId || file.repo} · @{file.commit.slice(0, 7)}
-            </span>
-            <a
-              class="kb-ev-ext-link"
-              href={file.baseUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+  <div class="kb-source-workspace">
+    <div class="kb-source-filters">
+      <section class="kb-ev-toolbar kb-workspace-tools" aria-label="C 源码筛选控制">
+        <div class="kb-ev-search-wrap">
+          <WorkspaceSearch
+            placeholder="搜索函数、文件或代码"
+            aria-label="筛选 C 源码精讲"
+            data-ev-search
+          />
+          {hasAnyInlineCode && (
+            <button
+              type="button"
+              class="kb-ev-bulk-btn"
+              data-c-toggle-all
+              aria-pressed="false"
+              hidden
+              title="一键展开或收起当前筛选结果中的所有 C 代码块"
             >
-              GitHub ↗
-            </a>
+              展开全部代码
+            </button>
+          )}
+          <span class="kb-ev-match-count" data-ev-count aria-live="polite">
+            显示 {totalAnchors} / {totalAnchors}
+          </span>
+          <button type="button" class="kb-ev-reset" data-ev-reset hidden>
+            重置 ✕
+          </button>
+        </div>
+        <div class="kb-ev-toolbar-row">
+          <div class="kb-ev-mode-switch" role="group" aria-label="列表聚合视图">
+            <button
+              type="button"
+              class="kb-ev-mode-btn is-active"
+              data-ev-mode="walkthrough"
+              aria-pressed="true"
+            >
+              源码精讲 ({totalAnchors})
+            </button>
+            <button type="button" class="kb-ev-mode-btn" data-ev-mode="files" aria-pressed="false">
+              按 C 文件聚合 ({totalUniqueCFiles})
+            </button>
+          </div>
+
+          <div class="kb-ev-ext-switch" role="group" aria-label="按 C 文件后缀筛选">
+            <button type="button" class="kb-ev-mode-btn is-active" data-ev-ext="all" aria-pressed="true">
+              全部 C ({totalAnchors})
+            </button>
+            <button type="button" class="kb-ev-mode-btn" data-ev-ext="source" aria-pressed="false">
+              .c 实现 ({cSourceCount})
+            </button>
+            <button type="button" class="kb-ev-mode-btn" data-ev-ext="header" aria-pressed="false">
+              .h 头文件 ({cHeaderCount})
+            </button>
           </div>
         </div>
 
-        <ul class="kb-ev-file-notes">
-          {file.anchors.map((anchor) => {
-            const lineLabel =
-              anchor.start_line && anchor.end_line
-                ? `L${anchor.start_line}–L${anchor.end_line}`
-                : '';
+        <details class="kb-source-facets" data-source-facets open>
+          <summary>按主题与文档类型筛选</summary>
+          {categories.length > 0 && (
+            <div class="kb-ev-filter-row" role="group" aria-label="按工程机制分类筛选">
+              <span class="kb-ev-filter-label">机制主题</span>
+              <button type="button" class="kb-ev-chip is-active" data-ev-cat="all" aria-pressed="true">
+                全部主题 ({totalAnchors})
+              </button>
+              {categories.map((cat) => (
+                <button
+                  type="button"
+                  class="kb-ev-chip kb-type-adr"
+                  data-ev-cat={cat.name}
+                  aria-pressed="false"
+                >
+                  <span class="kb-ev-dot" aria-hidden="true"></span>
+                  {cat.name} ({cat.count})
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div class="kb-ev-filter-row" role="group" aria-label="按关联文档类型筛选">
+            <span class="kb-ev-filter-label">关联文档</span>
+            <button type="button" class="kb-ev-chip is-active" data-ev-type="all" aria-pressed="true">
+              全部类型 ({totalAnchors})
+            </button>
+            {docTypesOrder.map((t) => (
+              <button
+                type="button"
+                class={`kb-ev-chip kb-type-${t}`}
+                data-ev-type={t}
+                aria-pressed="false"
+              >
+                <span class="kb-ev-dot" aria-hidden="true"></span>
+                {TYPE_LABELS[t]} ({typeCounts[t] || 0})
+              </button>
+            ))}
+          </div>
+        </details>
+      </section>
+
+      <div class="kb-ev-scope-banner">
+        {(driverAnchorCount > 0 || driverGuides.length > 0) && (
+          <div class="kb-ev-driver-bar" aria-label="外设驱动配置与源码直达">
+            <span class="kb-ev-driver-tag">外设驱动配置</span>
+            {driverAnchorCount > 0 && (
+              <button
+                type="button"
+                class="kb-ev-driver-btn"
+                data-ev-driver-toggle
+                aria-pressed="false"
+                title="一键切换仅看「外设驱动」分类源码精讲"
+              >
+                <span>仅看外设驱动源码</span>
+                <span class="kb-ev-driver-count">{driverAnchorCount}</span>
+              </button>
+            )}
+            {driverGuides.map((guide) => (
+              <a
+                class="kb-ev-driver-link"
+                href={guide.href}
+                title={`阅读按手册整理的驱动配置步骤：${guide.title}`}
+              >
+                {guide.label} →
+              </a>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <details class="kb-ev-repositories">
+        <summary>按公开仓库筛选</summary>
+        <div class="kb-ev-repo-bars" aria-label="各公开仓库 C 源码锚点分布">
+          {repoSummaries.map((r) => {
+            const pct = Math.max(8, Math.round((r.count / maxRepoCount) * 100));
             return (
-              <li class="kb-ev-file-note">
-                <div class="kb-ev-file-note-head">
-                  <strong>{anchor.title}</strong>
-                  {anchor.symbol && <code class="kb-ev-file-sym">{anchor.symbol}</code>}
-                  {lineLabel && <span class="kb-ev-file-lines">{lineLabel}</span>}
-                  {anchor.category && <span class="kb-ev-file-cat">{anchor.category}</span>}
-                  <button
-                    type="button"
-                    class="kb-ev-file-jump"
-                    data-ev-jump-anchor={anchor.id}
-                    title={`切回精讲视图并定位到 ${anchor.title} 的内联 C 源码`}
-                  >
-                    看这段 C 源码 →
-                  </button>
-                </div>
-                {anchor.summary && (
-                  <p
-                    class="kb-ev-file-summary"
-                    set:html={renderInlineCodeHtml(anchor.summary)}
-                  />
-                )}
-              </li>
+              <button
+                type="button"
+                class="kb-ev-repo-row"
+                data-ev-repo-btn={r.repo.toLowerCase()}
+                aria-pressed="false"
+                title={`点击筛选 ${r.repo}（${r.count} 处 C 源码锚点 / ${r.uniqueFiles.size} 个 .c/.h 文件）`}
+              >
+                <span class="kb-ev-repo-name">{r.projectId || r.repo}</span>
+                <span class="kb-ev-repo-sha">@{r.commit.slice(0, 7)}</span>
+                <span class="kb-ev-repo-track" aria-hidden="true">
+                  <span class="kb-ev-repo-fill" style={`width: ${pct}%;`}></span>
+                </span>
+                <span class="kb-ev-repo-count">
+                  {r.count} 处 · {r.uniqueFiles.size} 文件
+                </span>
+              </button>
             );
           })}
-        </ul>
-
-        <div class="kb-ev-ref-pills" aria-label="引用该 C 源码的知识文档">
-          {file.docRefs.map((ref) => (
-            <a
-              class={`kb-ev-ref-pill kb-type-${ref.doc_type}`}
-              href={ref.doc_href}
-              title={ref.section ? `${ref.doc_title} · ${ref.section}` : ref.doc_title}
-            >
-              <span class="kb-ev-dot" aria-hidden="true"></span>
-              <span class="kb-ev-ref-type">{TYPE_SHORT_LABELS[ref.doc_type]}</span>
-              <span>{ref.doc_title}</span>
-              {ref.section && <span class="kb-ev-ref-sec">§ {ref.section}</span>}
-            </a>
-          ))}
         </div>
-      </article>
-    ))}
-  </div>
+      </details>
 
-  <p class="kb-ev-empty" data-ev-empty hidden>
-    没有匹配的 C 语言源码锚点，请放宽筛选条件或点击“重置”。
-  </p>
+    </div>
+    <div class="kb-source-results">
+      <div class="kb-ev-list" data-ev-panel="walkthrough">
+        {anchors.map((anchor) => (
+          <CSourceCard anchor={anchor} />
+        ))}
+      </div>
+
+      <!-- Mode 2: Deduplicated Unique C Files (.c / .h) -->
+      <div class="kb-ev-list" data-ev-panel="files" hidden>
+        {uniqueCFiles.map((file) => (
+          <article
+            class="kb-ev-card kb-ev-file-card kb-type-project"
+            data-ev-item="files"
+            data-repo={file.repo.toLowerCase()}
+            data-ext={file.fileKind}
+            data-categories={file.categories.join(',')}
+            data-types={file.docTypes.join(',')}
+            data-search={file.searchKey}
+          >
+            <div class="kb-ev-card-head">
+              <div class="kb-ev-card-meta">
+                <span class={`kb-ev-kind ${file.fileKind === 'header' ? 'is-header' : 'is-source'}`}>
+                  {file.fileKind === 'header' ? '.H' : '.C'}
+                </span>
+                <code class="kb-ev-path" title={file.path}>
+                  {file.path}
+                </code>
+              </div>
+              <div class="kb-ev-file-actions">
+                <span class="kb-ev-ref-badge">{file.anchors.length} 处锚点</span>
+                {file.inlineCodeCount > 0 && (
+                  <span class="kb-ev-code-badge">{file.inlineCodeCount} 段直出代码</span>
+                )}
+                <span class="kb-ev-repo-pill" title={`固定提交 ${file.commit}`}>
+                  {file.projectId || file.repo} · @{file.commit.slice(0, 7)}
+                </span>
+                <a
+                  class="kb-ev-ext-link"
+                  href={file.baseUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub ↗
+                </a>
+              </div>
+            </div>
+
+            <ul class="kb-ev-file-notes">
+              {file.anchors.map((anchor) => {
+                const lineLabel =
+                  anchor.start_line && anchor.end_line
+                    ? `L${anchor.start_line}–L${anchor.end_line}`
+                    : '';
+                return (
+                  <li class="kb-ev-file-note">
+                    <div class="kb-ev-file-note-head">
+                      <strong>{anchor.title}</strong>
+                      {anchor.symbol && <code class="kb-ev-file-sym">{anchor.symbol}</code>}
+                      {lineLabel && <span class="kb-ev-file-lines">{lineLabel}</span>}
+                      {anchor.category && <span class="kb-ev-file-cat">{anchor.category}</span>}
+                      <button
+                        type="button"
+                        class="kb-ev-file-jump"
+                        data-ev-jump-anchor={anchor.id}
+                        title={`切回精讲视图并定位到 ${anchor.title} 的内联 C 源码`}
+                      >
+                        看这段 C 源码 →
+                      </button>
+                    </div>
+                    {anchor.summary && (
+                      <p
+                        class="kb-ev-file-summary"
+                        set:html={renderInlineCodeHtml(anchor.summary)}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div class="kb-ev-ref-pills" aria-label="引用该 C 源码的知识文档">
+              {file.docRefs.map((ref) => (
+                <a
+                  class={`kb-ev-ref-pill kb-type-${ref.doc_type}`}
+                  href={ref.doc_href}
+                  title={ref.section ? `${ref.doc_title} · ${ref.section}` : ref.doc_title}
+                >
+                  <span class="kb-ev-dot" aria-hidden="true"></span>
+                  <span class="kb-ev-ref-type">{TYPE_SHORT_LABELS[ref.doc_type]}</span>
+                  <span>{ref.doc_title}</span>
+                  {ref.section && <span class="kb-ev-ref-sec">§ {ref.section}</span>}
+                </a>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <p class="kb-ev-empty" data-ev-empty hidden>
+        没有匹配的 C 语言源码锚点，请放宽筛选条件或点击“重置”。
+      </p>
+    </div>
+  </div>
 </div>
 
 <script src="../scripts/source-explorer.ts"></script>
 
 <style>
+  .kb-source-workspace, .kb-source-filters { display: grid; align-items: start; gap: 1rem; }
+  .kb-source-results { min-width: 0; }
+  .kb-source-facets > summary { padding-block: 0.6rem; color: var(--sl-color-gray-2); font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+  .kb-source-facets .kb-ev-filter-row { margin-block: 0.65rem; }
+  @media (min-width: 64rem) {
+    .kb-source-workspace { grid-template-columns: minmax(17rem, 0.85fr) minmax(0, 2fr); gap: 1.5rem; }
+    .kb-source-filters .kb-ev-search-wrap { display: flex; flex-wrap: wrap; }
+    .kb-source-filters .kb-ev-filter-label { width: 100%; margin-bottom: 0.2rem; }
+    .kb-source-filters .kb-ev-toolbar { gap: 1.1rem; }
+  }
   .kb-evidence {
     display: flex;
     flex-direction: column;
@@ -412,8 +428,7 @@ const thirdStatLabel =
     flex-wrap: wrap;
     align-items: center;
     gap: 0.42rem 0.5rem;
-    padding-top: 0.42rem;
-    border-top: 1px dashed var(--kb-border);
+    line-height: 1.55;
   }
 
   .kb-ev-driver-tag {
@@ -558,7 +573,7 @@ const thirdStatLabel =
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, var(--kb-topic), var(--kb-accent));
+    background: var(--kb-accent);
   }
 
   .kb-ev-repo-count {

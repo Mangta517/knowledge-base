@@ -44,13 +44,15 @@ const shouldLoadMermaid =
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0 1.4rem;
+    gap: 0.5rem 1.4rem;
     margin-top: 2rem;
-    padding-block: 1rem;
+    padding-block: 1.25rem;
     border-top: 1px solid var(--kb-border);
     color: var(--sl-color-gray-3);
     font-size: 0.86rem;
   }
+
+  .kb-footer-index strong { color: var(--sl-color-gray-1); }
 
   .kb-footer-index ul {
     display: flex;
@@ -66,10 +68,11 @@ const shouldLoadMermaid =
     align-items: center;
     min-height: 2.75rem;
     color: inherit;
-    text-underline-offset: 0.18em;
+    text-decoration: none;
   }
 
   .kb-footer-index a:hover {
+    text-decoration: underline;
     color: var(--kb-accent);
   }
 </style>

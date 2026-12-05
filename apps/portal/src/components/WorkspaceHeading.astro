@@ -1,4 +1,6 @@
 ---
+import { withBase } from '../lib/kb-data';
+
 interface Props {
   title: string;
   description: string;
@@ -10,6 +12,7 @@ const { title, description, facts = [] } = Astro.props;
 
 <header class="kb-workspace-heading">
   <div class="kb-heading-copy">
+    {facts.length > 0 && <a class="kb-back-home" href={withBase('/')}>‹ 工程总览</a>}
     <h1 id="_top">{title}</h1>
     <p>{description}</p>
     <slot />
@@ -28,69 +31,51 @@ const { title, description, facts = [] } = Astro.props;
 
 <style>
   .kb-workspace-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: 1.3rem 2rem;
+    padding-block: clamp(1rem, 3vw, 2.25rem) clamp(1.4rem, 3.5vw, 2.75rem);
+    margin-bottom: 0.4rem;
+    border-bottom: 1px solid var(--kb-border-strong);
+  }
+  .kb-heading-copy { flex: 1 1 22rem; }
+  .kb-back-home {
+    display: inline-flex;
     align-items: center;
-    gap: 1.5rem 2.5rem;
-    padding: clamp(1.25rem, 4vw, 3.25rem);
-    border: 1px solid var(--kb-border);
-    border-radius: var(--kb-radius-large);
-    background: var(--kb-surface);
+    min-height: 2.75rem;
+    color: var(--kb-accent);
+    font-weight: 630;
+    font-size: 0.9rem;
+    text-decoration: none;
   }
-
-  .kb-workspace-heading:has(.kb-heading-copy:only-child) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+  .kb-back-home:hover { text-decoration: underline; }
   .kb-heading-copy h1 {
-    margin: 0;
+    margin: 0.25rem 0 0;
     color: var(--sl-color-white);
-    font-size: clamp(2rem, 4.8vw, 3.8rem);
-    font-weight: 730;
-    line-height: 1.14;
+    font-size: clamp(2.2rem, 5vw, 4.4rem);
+    line-height: 1.16;
+    letter-spacing: -0.045em;
   }
-
   .kb-heading-copy p {
-    max-width: 42ch;
+    max-width: 38em;
     margin: 0.8rem 0 0;
     color: var(--sl-color-gray-3);
-    font-size: clamp(1rem, 1.45vw, 1.16rem);
+    font-size: 1.05rem;
     line-height: 1.65;
   }
-
   .kb-heading-facts {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem;
-    margin: 0;
-  }
-
-  .kb-heading-facts > div {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.65rem 0.95rem;
-    border-radius: var(--kb-radius-small);
-    background: var(--kb-surface-elevated);
-  }
-
-  .kb-heading-facts dt {
-    color: var(--sl-color-gray-3);
-    font-size: 0.8rem;
-  }
-
-  .kb-heading-facts dd {
-    order: -1;
+    flex-wrap: wrap;
+    gap: 0.8rem clamp(1rem, 2.2vw, 2rem);
     margin: 0;
-    color: var(--sl-color-white);
-    font: 680 1.5rem/1.25 var(--kb-font-display);
-    font-variant-numeric: tabular-nums;
   }
-
-  @media (max-width: 49.99rem) {
-    .kb-workspace-heading {
-      grid-template-columns: minmax(0, 1fr);
-    }
-
+  .kb-heading-facts > div { display: flex; flex-direction: column; border-left: 2px solid var(--kb-border); padding-left: 0.75rem; }
+  .kb-heading-facts dt { color: var(--sl-color-gray-3); font-size: 0.83rem; }
+  .kb-heading-facts dd { order: -1; margin: 0; color: var(--sl-color-white); font: 650 clamp(1.5rem, 2.4vw, 2.3rem)/1.23 var(--kb-font-display); font-variant-numeric: tabular-nums; }
+  @media (max-width: 44rem) {
+    .kb-heading-facts { flex-basis: 100%; }
+    .kb-heading-facts > div { padding-left: 0.5rem; }
   }
 </style>

@@ -23,7 +23,7 @@ body {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
-  opacity: 0.14;
+  opacity: 0.09;
 }
 
 /* Contextual Per-Page Daylight Tone Modulation (Light Mode) */
@@ -319,7 +319,7 @@ header.header :is(.site-title, .social-icons a) {
 
 header.header site-search button[data-open-modal] {
   min-height: 2.75rem;
-  border-radius: 0.75rem;
+  border-radius: 999px;
 }
 
 @media (max-width: 49.99rem) {
@@ -346,7 +346,7 @@ header.header site-search button[data-open-modal] {
 }
 
 main:has(.kb-home, .kb-workspace-heading) .sl-container {
-  max-width: 74rem;
+  max-width: 76rem;
 }
 
 main:has(.kb-home, .kb-workspace-heading) .content-panel + .content-panel {
@@ -365,8 +365,7 @@ main:has(.kb-home, .kb-workspace-heading) footer .meta:empty {
 .kb-blueprint-canvas {
   background-color: var(--kb-canvas-bg);
   background-image: radial-gradient(var(--kb-canvas-dot) 1px, transparent 1px);
-  background-size: 16px 16px;
-  animation: kbBlueprintDrift 26s linear infinite;
+  background-size: 20px 20px;
 }
 
 @keyframes kbDashFlow {
@@ -486,8 +485,8 @@ h6,
 
 :root {
   --kb-radius-small: 0.65rem;
-  --kb-radius-medium: 1rem;
-  --kb-radius-large: 1.5rem;
+  --kb-radius-medium: 1.1rem;
+  --kb-radius-large: 1.6rem;
 }
 
 main:has(.kb-home, .kb-workspace-heading) .content-panel:first-of-type {

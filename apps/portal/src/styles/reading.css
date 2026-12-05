@@ -4,6 +4,7 @@
    =========================== */
 .sl-markdown-content .starlight-aside {
   border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--sl-color-asides-text-accent, var(--kb-accent)) 7%, var(--kb-surface));
 }
 
 .sl-markdown-content .starlight-aside__title {
@@ -45,7 +46,7 @@
 }
 
 .sl-markdown-content .kb-human-notes::before {
-  content: "ENGINEER'S NOTE · 个人复盘手记";
+  content: "个人复盘手记";
   display: inline-block;
   margin-bottom: 0.35rem;
   padding: 0.1rem 0.5rem;
@@ -91,22 +92,32 @@
   width: 100%;
   transform-origin: left center;
   transform: scaleX(0);
-  background: linear-gradient(90deg, var(--kb-accent), var(--kb-topic));
+  background: var(--kb-accent);
   transition: transform 0.08s linear;
 }
 
 /* ===========================
    Doc Metadata Header & Visual Spec Strip
    =========================== */
+.kb-doc-overview {
+  border-block: 1px solid var(--kb-border);
+}
+.kb-doc-overview > summary {
+  padding: 0.85rem 0;
+  color: var(--sl-color-gray-2);
+  font-size: 0.95rem;
+  font-weight: 620;
+  cursor: pointer;
+}
+.kb-doc-overview > summary::marker { color: var(--kb-accent); }
 .kb-doc-banner {
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  padding: clamp(0.9rem, 2vw, 1.35rem);
-  border-radius: var(--kb-radius-medium);
-  border: 1px solid var(--kb-border);
-  background: var(--kb-surface-glass);
-  box-shadow: var(--kb-card-specular), var(--kb-shadow-sm);
+  padding-block: 0.35rem 1.15rem;
+}
+@media print {
+  .kb-doc-overview::details-content { content-visibility: visible; }
 }
 
 .kb-doc-lead {
@@ -740,18 +751,24 @@
 
 .kb-reading-heading {
   display: grid;
-  gap: 0.45rem;
-  margin-bottom: 1.45rem;
+  gap: 0.85rem;
+  padding-block: 0.6rem;
+  margin-bottom: 1rem;
 }
 
 .kb-reading-heading h1 {
   margin: 0;
   color: var(--sl-color-white);
-  font-size: clamp(2rem, 4vw, 3.35rem);
+  font-size: clamp(2rem, 3.6vw, 3.3rem);
+  letter-spacing: -0.04em;
   line-height: 1.18;
 }
 
 .kb-reading-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  gap: 0.4rem;
   justify-self: start;
   color: var(--sl-color-accent-high);
   font-size: 0.86rem;
@@ -772,6 +789,11 @@
 
 .sidebar-content a[aria-current='page'] {
   border-radius: 0.55rem;
+}
+.sidebar-content .sl-badge {
+  --sl-color-bg-badge: var(--kb-surface-elevated);
+  --sl-color-border-badge: var(--kb-border);
+  --sl-color-text-badge: var(--sl-color-gray-2);
 }
 
 .right-sidebar-panel :is(h2, h3) {

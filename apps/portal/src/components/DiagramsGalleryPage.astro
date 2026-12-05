@@ -135,25 +135,6 @@ function captionFor(diagramType: string, direction?: string): string {
           data-doc-type={item.doc_type}
           data-search={searchKey}
         >
-          <header class="kb-dg-card-head">
-            <div class="kb-dg-head-left">
-              <span class={`kb-dg-type-pill kb-type-${item.doc_type}`}>
-                {TYPE_SHORT_LABELS[item.doc_type]}
-              </span>
-              <span class="kb-dg-syntax-pill">
-                {DIAGRAM_TYPE_LABELS[item.diagram_type] || item.diagram_type}
-              </span>
-            </div>
-            <a class="kb-dg-doc-jump" href={item.doc_href} title={`打开 ${item.doc_title}`}>
-              阅读原文 →
-            </a>
-          </header>
-
-          <h2 class="kb-dg-title">
-            <a href={item.doc_href}>{item.title}</a>
-          </h2>
-          <p class="kb-dg-source-doc">所属文档：{item.doc_title}</p>
-
           <figure
             class="kb-mermaid-wrap kb-dg-mermaid not-content"
             data-pagefind-ignore
@@ -188,6 +169,26 @@ function captionFor(diagramType: string, direction?: string): string {
               <pre class="kb-mermaid-fallback"><code>{item.source}</code></pre>
             </div>
           </figure>
+          <div class="kb-dg-caption">
+            <header class="kb-dg-card-head">
+              <div class="kb-dg-head-left">
+                <span class={`kb-dg-type-pill kb-type-${item.doc_type}`}>
+                  {TYPE_SHORT_LABELS[item.doc_type]}
+                </span>
+                <span class="kb-dg-syntax-pill">
+                  {DIAGRAM_TYPE_LABELS[item.diagram_type] || item.diagram_type}
+                </span>
+              </div>
+              <a class="kb-dg-doc-jump" href={item.doc_href} title={`打开 ${item.doc_title}`}>
+                阅读原文 →
+              </a>
+            </header>
+
+            <h2 class="kb-dg-title">
+              <a href={item.doc_href}>{item.title}</a>
+            </h2>
+            <p class="kb-dg-source-doc">所属文档：{item.doc_title}</p>
+          </div>
         </article>
       );
     })}
@@ -234,6 +235,11 @@ function captionFor(diagramType: string, direction?: string): string {
     align-items: center;
     gap: 0.45rem;
     width: 100%;
+  }
+
+  @media (min-width: 60rem) {
+    .kb-dg-tools-right { flex: 1 1 30rem; width: auto; justify-content: end; }
+    .kb-dg-tools-right > :global(.kb-workspace-search) { width: auto; flex: 1 1 10rem; max-width: 20rem; }
   }
 
   .kb-dg-layout-switch {
@@ -338,11 +344,11 @@ function captionFor(diagramType: string, direction?: string): string {
   .kb-dg-card {
     display: flex;
     flex-direction: column;
-    gap: 0.42rem;
-    padding: 0.9rem 1rem;
+    gap: 0;
+    overflow: hidden;
     border-radius: 0.78rem;
     border: 1px solid var(--kb-border);
-    border-top: 2.5px solid var(--kb-type-color, var(--kb-adr));
+
     background: var(--kb-surface);
     box-shadow: var(--kb-shadow-sm);
     min-width: 0;
@@ -351,10 +357,12 @@ function captionFor(diagramType: string, direction?: string): string {
 
   .kb-dg-card:hover {
     border-color: color-mix(in srgb, var(--kb-type-color, var(--kb-adr)) 62%, var(--kb-border));
-    border-top-color: var(--kb-type-color, var(--kb-adr));
+
     background: color-mix(in srgb, var(--kb-surface) 95%, var(--kb-type-color, var(--kb-adr)));
     box-shadow: var(--kb-shadow-hover);
   }
+
+  .kb-dg-caption { display: grid; gap: 0.45rem; padding: 1rem 1.2rem 1.3rem; }
 
   .kb-dg-card-head {
     display: flex;
@@ -404,7 +412,7 @@ function captionFor(diagramType: string, direction?: string): string {
 
   .kb-dg-title {
     margin: 0;
-    font-size: 0.98rem;
+    font-size: 1.18rem;
     line-height: 1.36;
   }
 
@@ -424,9 +432,23 @@ function captionFor(diagramType: string, direction?: string): string {
   }
 
   .kb-dg-mermaid {
-    margin: 0.35rem 0 0;
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--kb-border);
+    border-radius: 0;
+    box-shadow: none;
   }
 
+  .kb-dg-mermaid :global(.kb-mermaid-stage) {
+    display: grid;
+    place-items: center;
+    height: clamp(12rem, 19vw, 16rem);
+    overflow: auto;
+  }
+  .kb-dg-mermaid :global(.kb-mermaid-stage > svg) { height: 100%; width: 100%; }
+  .kb-dg-grid.is-single-col .kb-dg-mermaid :global(.kb-mermaid-stage) { height: auto; min-height: 14rem; }
+  .kb-dg-grid.is-single-col .kb-dg-mermaid :global(.kb-mermaid-stage > svg) { height: auto; }
+  .kb-dg-mermaid :global(.kb-mermaid-fallback) { width: 100%; max-height: 100%; }
   .kb-dg-empty {
     margin: 0;
     padding: 1.4rem;

@@ -81,21 +81,12 @@ const tsRelatedProjects: ProjectItem[] =
 
     <header class="kb-reading-heading">
       <a class="kb-reading-category" href={withBase('/') + (doc.type === 'project' ? '#kb-projects' : '#kb-library')}>
-        {typeLabel}
+        <span aria-hidden="true">‹ </span><span data-pagefind-filter="类型">{typeLabel}</span>
       </a>
       <DefaultPageTitle {...Astro.props} />
       {doc.description && <p class="kb-doc-lead">{doc.description}</p>}
-    </header>
-
-    <section class="kb-doc-banner" aria-label="文档概览">
-
       <div class="kb-doc-meta-bar not-content">
         <div class="kb-doc-badges">
-          <span class={`kb-badge kb-type-${doc.type}`} data-pagefind-filter="类型">
-            <span class="kb-badge-dot" aria-hidden="true"></span>
-            {typeLabel}
-          </span>
-
           {domainList.map((d) => (
             <span class="kb-badge kb-badge--subtle" data-pagefind-filter="领域">
               {DOMAIN_LABELS[d] || d}
@@ -130,7 +121,7 @@ const tsRelatedProjects: ProjectItem[] =
         </div>
 
         <div class="kb-doc-metrics" data-pagefind-ignore>
-          <span>{readingMinutes}m</span>
+          <span>约 {readingMinutes} 分钟</span>
           {docCAnchorCount > 0 && (
             <a
               class="kb-doc-c-jump"
@@ -158,91 +149,98 @@ const tsRelatedProjects: ProjectItem[] =
           </a>
         </div>
       </div>
+    </header>
 
-      {projectSpecs.length > 0 && (
-        <div class="kb-doc-spec-grid not-content" data-pagefind-ignore aria-label="关键工程规格">
-          {projectSpecs.map((spec) => (
-            <div class="kb-doc-spec-tile">
-              <span class="kb-doc-spec-label">{spec.label}</span>
-              <span class="kb-doc-spec-val">{spec.value}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {projectFlow.length > 0 && <DocumentFlow label="信号与执行链路" steps={projectFlow} />}
-
-      {/* Compact Root Cause & Evidence Locator Summary Cards for Troubleshooting Docs */}
-      {(tsRootCause || tsLocatedBy) && (
-        <div class="kb-ts-diagnosis-grid not-content" aria-label="故障根因与定位证据速览">
-          {tsRootCause && (
-            <div class="kb-ts-diag-card is-cause" title={tsRootCause}>
-              <div class="kb-ts-diag-head" data-pagefind-ignore>
-                <span class="kb-ts-diag-tag">
-                  <span class="kb-ts-diag-dot" aria-hidden="true"></span>
-                  根因机理
-                </span>
-                <a class="kb-ts-diag-jump" href="#错误原因与触发机理">
-                  详情 ↓
-                </a>
-              </div>
-              <p class="kb-ts-diag-body">{tsRootCause}</p>
+    {(doc.type === 'project' || tsPhases.length > 0 || tsRelatedProjects.length > 0 || tsRootCause || tsLocatedBy || Boolean(doc.tags?.length)) && (
+      <details class="kb-doc-overview">
+        <summary>{doc.type === 'project' ? '工程参数、技术栈与源码版本' : doc.type === 'troubleshooting' ? '排障线索与关联工程' : '文档标签'}</summary>
+        <div class="kb-doc-banner">
+          {projectSpecs.length > 0 && (
+            <div class="kb-doc-spec-grid not-content" data-pagefind-ignore aria-label="关键工程规格">
+              {projectSpecs.map((spec) => (
+                <div class="kb-doc-spec-tile">
+                  <span class="kb-doc-spec-label">{spec.label}</span>
+                  <span class="kb-doc-spec-val">{spec.value}</span>
+                </div>
+              ))}
             </div>
           )}
-          {tsLocatedBy && (
-            <div class="kb-ts-diag-card is-locate" title={tsLocatedBy}>
-              <div class="kb-ts-diag-head" data-pagefind-ignore>
-                <span class="kb-ts-diag-tag">
-                  <span class="kb-ts-diag-dot" aria-hidden="true"></span>
-                  定位判据
-                </span>
-                <a class="kb-ts-diag-jump" href="#定位过程与关键证据">
-                  证据 ↓
+
+          {projectFlow.length > 0 && <DocumentFlow label="信号与执行链路" steps={projectFlow} />}
+
+          {/* Compact Root Cause & Evidence Locator Summary Cards for Troubleshooting Docs */}
+          {(tsRootCause || tsLocatedBy) && (
+            <div class="kb-ts-diagnosis-grid not-content" aria-label="故障根因与定位证据速览">
+              {tsRootCause && (
+                <div class="kb-ts-diag-card is-cause" title={tsRootCause}>
+                  <div class="kb-ts-diag-head" data-pagefind-ignore>
+                    <span class="kb-ts-diag-tag">
+                      <span class="kb-ts-diag-dot" aria-hidden="true"></span>
+                      根因机理
+                    </span>
+                    <a class="kb-ts-diag-jump" href="#错误原因与触发机理">
+                      详情 ↓
+                    </a>
+                  </div>
+                  <p class="kb-ts-diag-body">{tsRootCause}</p>
+                </div>
+              )}
+              {tsLocatedBy && (
+                <div class="kb-ts-diag-card is-locate" title={tsLocatedBy}>
+                  <div class="kb-ts-diag-head" data-pagefind-ignore>
+                    <span class="kb-ts-diag-tag">
+                      <span class="kb-ts-diag-dot" aria-hidden="true"></span>
+                      定位判据
+                    </span>
+                    <a class="kb-ts-diag-jump" href="#定位过程与关键证据">
+                      证据 ↓
+                    </a>
+                  </div>
+                  <p class="kb-ts-diag-body">{tsLocatedBy}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {tsPhases.length > 0 && <DocumentFlow label="排查步骤" steps={tsPhases} href="#具体排查流程" />}
+
+          {tsRelatedProjects.length > 0 && (
+            <div class="kb-doc-repo-bar kb-ts-repo-bar not-content" data-pagefind-ignore>
+              {tsRelatedProjects.map((project) => <SourceRevision project={project} related />)}
+            </div>
+          )}
+
+          {doc.type === 'project' && safeExternalUrl(doc.repo_url) && (
+            <div class="kb-doc-repo-bar not-content" data-pagefind-ignore>
+              <SourceRevision project={doc} />
+            </div>
+          )}
+
+          {doc.type === 'project' && doc.tech_stack?.length > 0 && (
+            <div class="kb-doc-pills not-content" aria-label="技术栈">
+              {doc.tech_stack.map((tech) => (
+                <a
+                  class="kb-pill"
+                  data-pagefind-filter="技术栈"
+                  href={`${withBase('/')}?tech=${encodeURIComponent(tech)}#kb-projects`}
+                  title={`在首页筛选包含 ${tech} 的项目`}
+                >
+                  {tech}
                 </a>
-              </div>
-              <p class="kb-ts-diag-body">{tsLocatedBy}</p>
+              ))}
+            </div>
+          )}
+
+          {doc.type !== 'project' && doc.tags?.length > 0 && (
+            <div class="kb-doc-pills not-content" aria-label="标签" data-pagefind-ignore>
+              {doc.tags.map((tag) => (
+                <span class="kb-tag-chip">#{tag}</span>
+              ))}
             </div>
           )}
         </div>
-      )}
-
-      {tsPhases.length > 0 && <DocumentFlow label="排查步骤" steps={tsPhases} href="#具体排查流程" />}
-
-      {tsRelatedProjects.length > 0 && (
-        <div class="kb-doc-repo-bar kb-ts-repo-bar not-content" data-pagefind-ignore>
-          {tsRelatedProjects.map((project) => <SourceRevision project={project} related />)}
-        </div>
-      )}
-
-      {doc.type === 'project' && safeExternalUrl(doc.repo_url) && (
-        <div class="kb-doc-repo-bar not-content" data-pagefind-ignore>
-          <SourceRevision project={doc} />
-        </div>
-      )}
-
-      {doc.type === 'project' && doc.tech_stack?.length > 0 && (
-        <div class="kb-doc-pills not-content" aria-label="技术栈">
-          {doc.tech_stack.map((tech) => (
-            <a
-              class="kb-pill"
-              data-pagefind-filter="技术栈"
-              href={`${withBase('/')}?tech=${encodeURIComponent(tech)}#kb-projects`}
-              title={`在首页筛选包含 ${tech} 的项目`}
-            >
-              {tech}
-            </a>
-          ))}
-        </div>
-      )}
-
-      {doc.type !== 'project' && doc.tags?.length > 0 && (
-        <div class="kb-doc-pills not-content" aria-label="标签" data-pagefind-ignore>
-          {doc.tags.map((tag) => (
-            <span class="kb-tag-chip">#{tag}</span>
-          ))}
-        </div>
-      )}
-    </section>
+      </details>
+    )}
   </>
 )}
 

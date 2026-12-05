@@ -143,20 +143,19 @@ const coreProjects = catalog.projects.filter((p) => p.tier === 'core');
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
     gap: 0.75rem;
     list-style: none;
   }
 
   .kb-nf-projects li {
-    padding: 1rem 1.15rem;
-    border: 1px solid var(--kb-border);
-    border-radius: var(--kb-radius-medium);
-    background: var(--kb-surface);
+    padding: 1rem 0;
+    border-top: 1px solid var(--kb-border);
   }
 
   .kb-nf-projects a {
     color: var(--sl-color-accent-high);
+    font-size: 1.15rem;
     font-weight: 650;
     text-decoration: none;
   }

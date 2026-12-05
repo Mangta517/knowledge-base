@@ -16,7 +16,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
 
 <div class="kb-chrome">
   <a class="kb-brand" href={withBase('/')} aria-label="Mangta 工程知识库首页">
-    <img src={withBase('/favicon.svg')} width="30" height="30" alt="" />
+    <img src={withBase('/favicon.svg')} width="33" height="33" alt="" />
     <strong>Mangta <span>工程知识库</span></strong>
   </a>
   <nav class="kb-primary-nav print:hidden" aria-label="主导航">
@@ -50,6 +50,8 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: 0 1rem;
+    max-width: 80rem;
+    margin-inline: auto;
     height: 100%;
   }
 
@@ -60,7 +62,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     justify-self: start;
     min-width: 0;
     color: var(--sl-color-white);
-    font-size: 1.05rem;
+    font-size: 1.07rem;
     text-decoration: none;
   }
 
@@ -76,7 +78,12 @@ const current = Astro.url.pathname.replace(/\/$/, '');
   }
 
   .kb-brand span {
-    font-weight: 580;
+    margin-inline-start: 0.35em;
+    padding-inline-start: 0.65em;
+    border-inline-start: 1px solid var(--kb-border-strong);
+    color: var(--sl-color-gray-2);
+    font-size: 0.88em;
+    font-weight: 560;
   }
 
   .kb-primary-nav {
@@ -90,7 +97,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     min-height: 2.75rem;
     place-items: center;
     padding-inline: 0.9rem;
-    border-radius: 0.65rem;
+    position: relative;
     color: var(--sl-color-gray-2);
     font-size: 0.91rem;
     font-weight: 620;
@@ -98,9 +105,15 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     white-space: nowrap;
   }
 
-  .kb-primary-nav a:is(:hover, [aria-current='page']) {
-    background: var(--kb-project-soft);
-    color: var(--sl-color-accent-high);
+  .kb-primary-nav a:is(:hover, [aria-current='page']) { color: var(--kb-accent); }
+  .kb-primary-nav a[aria-current='page']::after {
+    content: "";
+    position: absolute;
+    bottom: 0.15rem;
+    width: 1.2rem;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
   }
 
   .kb-header-tools {
@@ -120,7 +133,7 @@ const current = Astro.url.pathname.replace(/\/$/, '');
     min-width: 2.75rem;
     place-items: center;
     border: 1px solid var(--kb-border);
-    border-radius: 0.75rem;
+    border-radius: 50%;
     background: var(--kb-surface);
     color: var(--sl-color-gray-2);
     font-size: 1.2rem;
