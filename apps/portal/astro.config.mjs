@@ -127,8 +127,8 @@ export default defineConfig({
       components: {
         SkipLink: './src/components/CustomSkipLink.astro',
         ThemeProvider: './src/components/CustomThemeProvider.astro',
+        Header: './src/components/PortalHeader.astro',
         Footer: './src/components/CustomFooter.astro',
-        SocialIcons: './src/components/CustomSocialIcons.astro',
         PageTitle: './src/components/CustomPageTitle.astro',
         TableOfContents: './src/components/CustomTableOfContents.astro',
       },

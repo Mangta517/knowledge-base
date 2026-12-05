@@ -26,93 +26,45 @@ const shouldLoadMermaid =
   />
 )}
 <DefaultFooter {...Astro.props}><slot /></DefaultFooter>
-<nav class="kb-footer-index" aria-label="公开索引">
-  <span>公开数据与 AI 索引</span>
-  <a href={withBase('/llms.txt')}>llms.txt</a>
-  <a href={withBase('/llms-full.txt')}>llms-full.txt</a>
-  <a href={withBase('/data/catalog.json')}>catalog.json</a>
-  <a href={withBase('/data/graph.json')}>graph.json</a>
-  <a href={withBase('/data/stats.json')}>stats.json</a>
-  <a href={withBase('/evidence/')}>C 源码精讲</a>
-  <a href={withBase('/diagrams/')}>架构图画廊</a>
-  <a href={withBase('/graph/')}>知识图谱</a>
+<nav class="kb-footer-index" aria-label="公开索引" data-pagefind-ignore>
+  <strong>公开数据与 AI 索引</strong>
+  <ul>
+    <li><a href={withBase('/llms.txt')}>简明索引</a></li>
+    <li><a href={withBase('/llms-full.txt')}>全文索引</a></li>
+    <li><a href={withBase('/data/catalog.json')}>目录 JSON</a></li>
+    <li><a href={withBase('/data/graph.json')}>图谱 JSON</a></li>
+    <li><a href={withBase('/data/stats.json')}>统计 JSON</a></li>
+  </ul>
 </nav>
 {shouldLoadMermaid && <MermaidInit />}
-
-<script>
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  if (!reducedMotion) {
-    document.documentElement.classList.add('kb-motion-ready');
-
-    // 1. Staggered Scroll-Reveal for visual cards & sections
-    const revealTargets = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        '[data-kb-reveal], .kb-metric-card, .kb-track-card, .kb-project, .kb-bento-card, .kb-doc-spec-tile, .kb-backlinks li',
-      ),
-    );
-
-    if ('IntersectionObserver' in window && revealTargets.length > 0) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          let batchIdx = 0;
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const el = entry.target as HTMLElement;
-            el.style.setProperty('--kb-reveal-delay', `${Math.min(batchIdx * 45, 270)}ms`);
-            batchIdx++;
-            el.classList.add('is-revealed');
-            io.unobserve(el);
-          });
-        },
-        { rootMargin: '0px 0px -32px 0px', threshold: 0.06 },
-      );
-
-      revealTargets.forEach((el) => {
-        el.classList.add('kb-reveal-item');
-        io.observe(el);
-      });
-    }
-
-    // 2. Interactive Hardware Card Cursor Spotlight (--spot-x / --spot-y)
-    let rafId = 0;
-    let pendingEvent: PointerEvent | null = null;
-    document.addEventListener(
-      'pointermove',
-      (e) => {
-        pendingEvent = e;
-        if (rafId) return;
-        rafId = requestAnimationFrame(() => {
-          rafId = 0;
-          if (!pendingEvent) return;
-          const card = (pendingEvent.target as Element | null)?.closest<HTMLElement>(
-            '.kb-project, .kb-bento-card, .kb-track-card, .kb-metric-card, .kb-stage-card',
-          );
-          if (!card) return;
-          const rect = card.getBoundingClientRect();
-          card.style.setProperty('--spot-x', `${(pendingEvent.clientX - rect.left).toFixed(0)}px`);
-          card.style.setProperty('--spot-y', `${(pendingEvent.clientY - rect.top).toFixed(0)}px`);
-        });
-      },
-      { passive: true },
-    );
-  }
-</script>
 
 <style>
   .kb-footer-index {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.2rem 0.7rem;
-    margin-top: 1.5rem;
-    padding-top: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1.4rem;
+    margin-top: 2rem;
+    padding-block: 1rem;
     border-top: 1px solid var(--kb-border);
     color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-xs);
+    font-size: 0.86rem;
+  }
+
+  .kb-footer-index ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
   .kb-footer-index a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     color: inherit;
     text-underline-offset: 0.18em;
   }

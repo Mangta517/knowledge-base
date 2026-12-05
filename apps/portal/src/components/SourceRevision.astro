@@ -1,0 +1,44 @@
+---
+import { isCommitSha, safeExternalUrl, withDocRoute, type ProjectItem } from '../lib/kb-data';
+
+interface Props {
+  project: ProjectItem;
+  related?: boolean;
+}
+
+const { project, related = false } = Astro.props;
+const repoUrl = safeExternalUrl(project.repo_url);
+const commit = project.synced_commit;
+const primaryUrl = related ? withDocRoute(project.route) : repoUrl;
+---
+
+{primaryUrl && (
+  <div class="kb-doc-repo-links">
+    <a class="kb-repo-link" href={primaryUrl} target={related ? undefined : '_blank'} rel={related ? undefined : 'noopener noreferrer'}>
+      <strong>{related ? project.title : project.repo}</strong>
+      {related && project.mcu ? ` · ${project.mcu}` : ''}
+      <span aria-hidden="true">{related ? ' →' : ' ↗'}</span>
+    </a>
+    {repoUrl && isCommitSha(commit) && (
+      <>
+        <a
+          class="kb-commit-link"
+          href={`${repoUrl}/tree/${commit}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`查看固定提交 ${commit}`}
+        >
+          <code>@{commit.slice(0, 8)}</code> ↗
+        </a>
+        <button
+          type="button"
+          class="kb-copy-btn"
+          data-copy-text={commit}
+          aria-label={`复制完整提交 SHA ${commit}`}
+        >
+          复制 SHA
+        </button>
+      </>
+    )}
+  </div>
+)}

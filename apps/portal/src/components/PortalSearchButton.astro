@@ -1,0 +1,30 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'button'> {
+  shortcut?: boolean;
+}
+
+const { shortcut = false, ...attributes } = Astro.props;
+---
+
+<button {...attributes} type="button" data-trigger-search hidden>
+  <slot />
+  {shortcut && <kbd>Ctrl K</kbd>}
+</button>
+
+<script>
+  const search = document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]');
+  if (search) {
+    const isAppleDevice = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    for (const trigger of document.querySelectorAll<HTMLButtonElement>('[data-trigger-search]')) {
+      const shortcut = trigger.querySelector('kbd');
+      if (shortcut && isAppleDevice) shortcut.textContent = '⌘K';
+      trigger.hidden = false;
+      trigger.addEventListener('click', (event) => {
+        event.stopPropagation();
+        search.click();
+      });
+    }
+  }
+</script>

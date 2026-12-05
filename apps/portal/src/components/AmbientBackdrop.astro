@@ -1,6 +1,5 @@
 ---
 import {
-  BACKDROP_MOTIF_LABELS,
   getPageBackdrop,
   loadKbData,
   normalizeDocKey,
@@ -11,7 +10,6 @@ const cleanId = normalizeDocKey(entryId);
 const { byRouteKey } = loadKbData();
 const doc = byRouteKey.get(cleanId);
 const { motif, tone } = getPageBackdrop(doc, cleanId);
-const motifStamp = BACKDROP_MOTIF_LABELS[motif];
 ---
 
 <div
@@ -194,9 +192,4 @@ const motifStamp = BACKDROP_MOTIF_LABELS[motif];
     </g>
   </svg>
 
-  {/* Layer 4: Subtle Edge Coordinate Stamp (Desktop Only) */}
-  <div class="kb-backdrop-stamp">
-    <span class="kb-stamp-rule"></span>
-    <span>{motifStamp}</span>
-  </div>
 </div>

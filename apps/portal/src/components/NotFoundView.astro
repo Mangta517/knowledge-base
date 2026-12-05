@@ -1,5 +1,7 @@
 ---
 import { getSiteBase, loadKbData, withBase, withDocRoute } from '../lib/kb-data';
+import WorkspaceHeading from './WorkspaceHeading.astro';
+import PortalSearchButton from './PortalSearchButton.astro';
 
 const { catalog } = loadKbData();
 const base = getSiteBase();
@@ -54,81 +56,36 @@ const coreProjects = catalog.projects.filter((p) => p.tier === 'core');
   data-base={base}
   data-aliases={JSON.stringify(routeAliases)}
 >
-  <p class="kb-nf-status" data-nf-status>未找到对应页面，可能输入了错误的地址或链接已变更。</p>
-  <div class="kb-nf-actions">
-    <a class="kb-nf-btn kb-nf-btn--primary" href={withBase('/')}>返回知识库总览</a>
-    <a class="kb-nf-btn" href={withBase('/graph/')}>打开知识关系图谱</a>
-    <button type="button" class="kb-nf-btn" data-nf-search>搜索全部文档</button>
-  </div>
+  <WorkspaceHeading title="找不到页面" description="这个地址可能已变更。可以搜索文档，或回到总览继续浏览。">
+    <div class="kb-nf-actions">
+      <a class="kb-nf-btn kb-nf-btn--primary" href={withBase('/')}>返回总览</a>
+      <PortalSearchButton class="kb-nf-btn">搜索文档</PortalSearchButton>
+    </div>
+    <p class="kb-nf-status" data-nf-status role="status"></p>
+  </WorkspaceHeading>
 
   {coreProjects.length > 0 && (
-    <div class="kb-nf-Quick">
-      <h2>核心项目档案直达</h2>
+    <section class="kb-nf-projects" aria-labelledby="kb-nf-projects-heading">
+      <h2 id="kb-nf-projects-heading">核心项目</h2>
       <ul>
         {coreProjects.map((p) => (
           <li>
             <a href={withDocRoute(p.route)}>{p.title}</a>
-            <span> · {p.description}</span>
+            <p>{p.description}</p>
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   )}
 </div>
 
-<script>
-  const box = document.querySelector<HTMLElement>('.kb-notfound[data-aliases]');
-  if (box) {
-    box.querySelector<HTMLButtonElement>('[data-nf-search]')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      document.querySelector<HTMLButtonElement>('site-search button[data-open-modal]')?.click();
-    });
-
-    const base = box.dataset.base || '';
-    let aliases: Record<string, string> = {};
-    try {
-      aliases = JSON.parse(box.dataset.aliases || '{}');
-    } catch {
-      aliases = {};
-    }
-
-    let relPath = window.location.pathname;
-    try {
-      relPath = decodeURIComponent(relPath);
-    } catch {
-      // Malformed percent-encoding: keep raw pathname without crashing 404 interactions
-    }
-    relPath = relPath.replace(/\/{2,}/g, '/');
-
-    const lowerPath = relPath.toLowerCase();
-    const lowerBase = base.toLowerCase();
-    if (lowerBase && (lowerPath === lowerBase || lowerPath.startsWith(`${lowerBase}/`))) {
-      relPath = relPath.slice(base.length) || '/';
-    }
-
-    const key = relPath.toLowerCase();
-    const candidate = Object.hasOwn(aliases, key) ? aliases[key] : undefined;
-    if (
-      typeof candidate === 'string' &&
-      candidate.startsWith('/') &&
-      !candidate.startsWith('//') &&
-      candidate !== window.location.pathname
-    ) {
-      const status = box.querySelector<HTMLElement>('[data-nf-status]');
-      if (status) {
-        status.textContent = '检测到大小写或短路径别名，正在自动跳转至目标文档…';
-      }
-      window.location.replace(`${candidate}${window.location.search}${window.location.hash}`);
-    }
-  }
-</script>
+<script src="../scripts/route-recovery.ts"></script>
 
 <style>
   .kb-notfound {
-    max-width: 46rem;
     display: flex;
     flex-direction: column;
-    gap: 1.2rem;
+    gap: 2rem;
   }
 
   .kb-nf-status {
@@ -142,12 +99,16 @@ const coreProjects = catalog.projects.filter((p) => p.tier === 'core');
     display: flex;
     flex-wrap: wrap;
     gap: 0.6rem;
+    margin-top: 1rem;
   }
 
   .kb-nf-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     padding: 0.42rem 0.85rem;
     border: 1px solid var(--kb-border);
-    border-radius: 0.45rem;
+    border-radius: var(--kb-radius-small);
     background: var(--kb-surface);
     color: var(--sl-color-white);
     font: inherit;
@@ -155,6 +116,11 @@ const coreProjects = catalog.projects.filter((p) => p.tier === 'core');
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
+  }
+
+  .kb-nf-btn[hidden],
+  .kb-nf-status:empty {
+    display: none;
   }
 
   .kb-nf-btn--primary {
@@ -168,33 +134,41 @@ const coreProjects = catalog.projects.filter((p) => p.tier === 'core');
     color: var(--kb-accent);
   }
 
-  .kb-nf-Quick {
-    margin-top: 0.5rem;
-    padding-top: 1rem;
-    border-top: 1px solid var(--kb-border);
+  .kb-nf-projects h2 {
+    margin: 0 0 0.75rem;
+    font-size: var(--sl-text-xl);
   }
 
-  .kb-nf-Quick h2 {
-    margin: 0 0 0.6rem;
-    font-size: var(--sl-text-lg);
-  }
-
-  .kb-nf-Quick ul {
+  .kb-nf-projects ul {
     margin: 0;
-    padding-left: 1.15rem;
+    padding: 0;
     display: grid;
-    gap: 0.45rem;
-    color: var(--sl-color-gray-3);
-    font-size: var(--sl-text-sm);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 0.75rem;
+    list-style: none;
   }
 
-  .kb-nf-Quick a {
-    color: var(--kb-accent);
-    font-weight: 600;
+  .kb-nf-projects li {
+    padding: 1rem 1.15rem;
+    border: 1px solid var(--kb-border);
+    border-radius: var(--kb-radius-medium);
+    background: var(--kb-surface);
+  }
+
+  .kb-nf-projects a {
+    color: var(--sl-color-accent-high);
+    font-weight: 650;
     text-decoration: none;
   }
 
-  .kb-nf-Quick a:hover {
+  .kb-nf-projects a:hover {
     text-decoration: underline;
+  }
+
+  .kb-nf-projects p {
+    margin: 0.35rem 0 0;
+    color: var(--sl-color-gray-3);
+    font-size: 0.92rem;
+    line-height: 1.55;
   }
 </style>

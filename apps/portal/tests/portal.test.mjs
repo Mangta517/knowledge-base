@@ -491,9 +491,17 @@ test('svg-sanitize: enforces strict URL allowlist, control-char stripping, event
   assert.match(DISALLOWED_SVG_SELECTOR, /\bset\b/);
 });
 
+function readPortalCss(portalSrc) {
+  const stylesDir = path.join(portalSrc, 'styles');
+  const entry = fs.readFileSync(path.join(stylesDir, 'custom.css'), 'utf-8');
+  return Array.from(entry.matchAll(/@import '\.\/([^']+)';/g), ([, file]) =>
+    fs.readFileSync(path.join(stylesDir, file), 'utf-8'),
+  ).join('\n');
+}
+
 test('card hit-area: stretched primary links and z-index layering stay intact across cards', () => {
   const portalSrc = path.resolve(import.meta.dirname, '../src');
-  const customCss = fs.readFileSync(path.join(portalSrc, 'styles/custom.css'), 'utf-8');
+  const customCss = readPortalCss(portalSrc);
   const homeAstro = fs.readFileSync(path.join(portalSrc, 'components/PortfolioHome.astro'), 'utf-8');
   const stepperAstro = fs.readFileSync(
     path.join(portalSrc, 'components/ReadingTrackStepper.astro'),
@@ -544,7 +552,7 @@ test('card hit-area: stretched primary links and z-index layering stay intact ac
 test('card hover stability: cards use color-only feedback without layout-shifting expansion or transform', () => {
   const portalSrc = path.resolve(import.meta.dirname, '../src');
   const files = {
-    customCss: fs.readFileSync(path.join(portalSrc, 'styles/custom.css'), 'utf-8'),
+    customCss: readPortalCss(portalSrc),
     homeAstro: fs.readFileSync(path.join(portalSrc, 'components/PortfolioHome.astro'), 'utf-8'),
     stepperAstro: fs.readFileSync(
       path.join(portalSrc, 'components/ReadingTrackStepper.astro'),
@@ -630,7 +638,7 @@ test('hero metric cards: all 4 tiles are interactive links backed by C-only evid
   assert.doesNotMatch(evidenceAstro, /<script\s+is:inline/);
   assert.doesNotMatch(cSourceCardAstro, /<script\s+is:inline/);
   assert.doesNotMatch(docSourceAnchorsAstro, /<script\s+is:inline/);
-  const customCss = fs.readFileSync(path.join(portalSrc, 'styles/custom.css'), 'utf-8');
+  const customCss = readPortalCss(portalSrc);
   assert.match(cSourceCardAstro, /data-c-copy/);
   assert.match(cSourceCardAstro, /<details[^>]*data-c-code-box[^>]*>\s*<summary\b/);
   assert.match(cSourceCardAstro, /<summary[^>]*aria-controls=\{codePanelId\}/);
@@ -843,9 +851,9 @@ test('c-highlight: tokenizes embedded C99 safely with real line numbers, multi-l
   );
 });
 
-test('sunlit backdrop: light-first layered canvas, 3 presets, CSP hash parity, and print/motion guards', () => {
+test('portal appearance: solid reading surface, 3 backdrop presets, and toolbar accessibility', () => {
   const portalRoot = path.resolve(import.meta.dirname, '..');
-  const customCss = fs.readFileSync(path.join(portalRoot, 'src/styles/custom.css'), 'utf-8');
+  const customCss = readPortalCss(path.join(portalRoot, 'src'));
   const astroCfg = fs.readFileSync(path.join(portalRoot, 'astro.config.mjs'), 'utf-8');
   const themeProvider = fs.readFileSync(
     path.join(portalRoot, 'src/components/CustomThemeProvider.astro'),
@@ -872,11 +880,13 @@ test('sunlit backdrop: light-first layered canvas, 3 presets, CSP hash parity, a
   assert.match(backdropComp, /data-kb-tone=\{tone\}/);
   assert.match(backdropComp, /aria-hidden="true"/);
 
-  // Light mode uses a rich multi-stop daylight gradient and frosted glass surfaces (not flat pure white)
+  // Reading surfaces are opaque and the toolbar offers a reduced-transparency appearance.
   const lightBlock = customCss.match(/:root\[data-theme='light'\]\s*\{[\s\S]*?\n\}/);
   assert.ok(lightBlock, 'Expected :root[data-theme="light"] palette block');
-  assert.match(lightBlock[0], /--kb-page-bg:\s*linear-gradient\(/);
-  assert.match(lightBlock[0], /--kb-surface-glass:\s*rgba\(255,\s*255,\s*255,/);
+  assert.match(lightBlock[0], /--kb-page-bg:\s*#[0-9a-f]{6}\s*;/i);
+  assert.match(lightBlock[0], /--kb-surface:\s*#[0-9a-f]{6}\s*;/i);
+  assert.match(customCss, /html\[data-has-sidebar\] \.main-pane main\s*\{\s*background:\s*var\(--kb-surface\);/);
+  assert.match(customCss, /@media \(prefers-reduced-transparency: reduce\)[^{]*\{\s*header\.header\s*\{[^}]*backdrop-filter:\s*none;/);
   assert.doesNotMatch(lightBlock[0], /--sl-color-bg:\s*#fff(?:fff)?\s*;/i);
 
   // All 3 light backdrop presets and contextual tones are styled

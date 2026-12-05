@@ -46,8 +46,8 @@ const indexHref = projectRepo
     </div>
 
     <div class="kb-doc-c-list">
-      {inlineAnchors.map((anchor, idx) => (
-        <CSourceCard anchor={anchor} index={idx} compact={true} hideDocId={docId} />
+      {inlineAnchors.map((anchor) => (
+        <CSourceCard anchor={anchor} compact={true} hideDocId={docId} />
       ))}
     </div>
   </section>
