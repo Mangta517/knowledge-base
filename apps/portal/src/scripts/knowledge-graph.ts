@@ -118,6 +118,43 @@ if (root) {
     );
   }
 
+  function resetViewport() {
+    cancelAnimationFrame(tweenRaf);
+    scale = 1;
+    tx = 0;
+    ty = 0;
+    updateTransform();
+  }
+
+  function fitSearchResults(ids: Set<string>) {
+    const matrix = svgEl.getScreenCTM();
+    if (!matrix || !ids.size) return;
+
+    let left = Infinity;
+    let right = -Infinity;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const node of nodes) {
+      const info = getNodeInfo(node.dataset.nodeId);
+      if (!info || !ids.has(info.id)) continue;
+      const box = node.querySelector<SVGRectElement>('.kb-node-box')!.getBBox();
+      left = Math.min(left, info.x + box.x);
+      right = Math.max(right, info.x + box.x + box.width);
+      top = Math.min(top, info.y + box.y);
+      bottom = Math.max(bottom, info.y + box.y + box.height);
+    }
+
+    const { width, height } = svgEl.getBoundingClientRect();
+    const padding = 12;
+    const availableWidth = (width - 2 * padding) / matrix.a;
+    const availableHeight = (height - 2 * padding) / matrix.d;
+    cancelAnimationFrame(tweenRaf);
+    scale = Math.min(2.8, availableWidth / (right - left), availableHeight / (bottom - top));
+    tx = centerX - ((left + right) / 2) * scale;
+    ty = centerY - ((top + bottom) / 2) * scale;
+    updateTransform();
+  }
+
   function zoomAround(nextScaleRaw: number, focalX = centerX, focalY = centerY) {
     cancelAnimationFrame(tweenRaf);
     const nextScale = Math.min(2.8, Math.max(0.55, +nextScaleRaw.toFixed(3)));
@@ -132,7 +169,7 @@ if (root) {
     const info = getNodeInfo(id);
     if (!info) return;
     cancelAnimationFrame(tweenRaf);
-    const targetScale = Math.max(scale, 1.12);
+    const targetScale = Math.max(scale, compactGraph.matches ? 2 : 1.12);
     const focusX = compactGraph.matches ? info.x : centerX + (info.x - centerX) * 0.65;
     const focusY = centerY + (info.y - centerY) * 0.65;
     const targetTx = centerX - focusX * targetScale;
@@ -291,16 +328,17 @@ if (root) {
   function applyTypeFilter(type: string) {
     selectedType = selectedType === type && type !== 'all' ? 'all' : type;
     pinnedId = null;
+    hoveredId = null;
     syncUrlNode(null);
     filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.graphFilter === selectedType)));
     quickFilterBtns.forEach((b) =>
       b.classList.toggle('is-active', selectedType !== 'all' && b.dataset.quickFilter === selectedType),
     );
-    updateGraphState();
+    updateGraphState(true);
   }
 
-  function updateGraphState() {
-    const focusId = hoveredId || pinnedId;
+  function updateGraphState(fitSearch = false) {
+    const focusId = pinnedId || hoveredId;
     const q = searchQuery.trim().toLowerCase();
     const matchedSet = new Set<string>();
 
@@ -340,7 +378,8 @@ if (root) {
       node.classList.toggle('is-dim', filtering && !visible.has(id));
     }
 
-    renderInspector(pinnedId || hoveredId, matchedSet.size, selectedType !== 'all' || Boolean(q));
+    renderInspector(focusId, matchedSet.size, selectedType !== 'all' || Boolean(q));
+    if (fitSearch && compactGraph.matches && q) fitSearchResults(matchedSet);
   }
 
   // Hydrate ?node=<id> deep link (case-insensitive & safe against prototype keys)
@@ -362,12 +401,16 @@ if (root) {
   });
 
   searchInput.addEventListener('input', () => {
+    const hadQuery = Boolean(searchQuery.trim());
     searchQuery = searchInput.value;
+    hoveredId = null;
     if (searchQuery.trim()) {
       pinnedId = null;
       syncUrlNode(null);
+    } else if (hadQuery && compactGraph.matches) {
+      resetViewport();
     }
-    updateGraphState();
+    updateGraphState(true);
   });
 
   detailClear.addEventListener('click', () => {
@@ -415,11 +458,9 @@ if (root) {
       } else if (action === 'out') {
         zoomAround(scale / 1.2);
       } else {
-        cancelAnimationFrame(tweenRaf);
-        scale = 1;
-        tx = 0;
-        ty = 0;
+        resetViewport();
         pinnedId = null;
+        hoveredId = null;
         searchQuery = '';
         searchInput.value = '';
         selectedType = 'all';
@@ -429,7 +470,6 @@ if (root) {
         quickFilterBtns.forEach((b) => b.classList.remove('is-active'));
         syncUrlNode(null);
         updateGraphState();
-        updateTransform();
       }
     });
   });

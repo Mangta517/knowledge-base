@@ -69,6 +69,23 @@ repos:
     - networking
     snapshot_commit: eb966f2289c240fd18d5b670aea3057d5f73e3f8
     synced_commit: eb966f2289c240fd18d5b670aea3057d5f73e3f8
+  knowledge-base:
+    repo: Mangta517/knowledge-base
+    repo_url: https://github.com/Mangta517/knowledge-base
+    visibility: public
+    available: true
+    is_fork: false
+    is_archived: false
+    default_branch: main
+    primary_language: C
+    stars: 0
+    pushed_at: '2026-12-05T14:22:03Z'
+    tier: ignore
+    publish_policy: public
+    domains:
+    - embedded
+    snapshot_commit: null
+    synced_commit: null
   mspm0g3507:
     repo: Mangta517/MSPM0G3507
     repo_url: https://github.com/Mangta517/MSPM0G3507

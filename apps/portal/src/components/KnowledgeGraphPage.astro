@@ -182,7 +182,7 @@ const summary = `${nodes.length} 个节点 · ${edges.length} 条关联`;
   <div class="kb-graph-workspace">
     <div class="kb-graph-stage-col">
       <div class="kb-graph-stage kb-blueprint-canvas" data-graph-stage>
-        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid slice" aria-label="知识库节点关联图谱">
+        <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet" aria-label="知识库节点关联图谱">
           <g data-graph-viewport>
             <g aria-hidden="true">
               {groups.map(({ title, x }) => (

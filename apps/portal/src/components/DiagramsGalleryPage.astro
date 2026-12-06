@@ -116,6 +116,10 @@ function captionFor(diagramType: string, direction?: string): string {
   <div class="kb-dg-grid" data-dg-grid>
     {diagramItems.map((item) => {
       const b64 = Buffer.from(item.source, 'utf-8').toString('base64');
+      const techStack = item.related_projects.flatMap((id) => {
+        const project = bundle.byId.get(id);
+        return project?.type === 'project' ? project.tech_stack || [] : [];
+      });
       const searchKey = [
         item.title,
         item.doc_title,
@@ -124,6 +128,7 @@ function captionFor(diagramType: string, direction?: string): string {
         item.direction || '',
         ...item.doc_tags,
         ...item.related_projects,
+        ...techStack,
       ]
         .join(' ')
         .toLowerCase();
