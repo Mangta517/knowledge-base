@@ -38,6 +38,9 @@ const docCAnchorHref = hasInlineDocCAnchors
 
 const readingMinutes = doc ? getReadingMinutes(doc) : 0;
 const typeLabel = doc ? TYPE_LABELS[doc.type] : '';
+const categoryAnchor = !doc || doc.type === 'project'
+  ? '#kb-projects'
+  : `#kb-tab-${doc.type === 'topic' ? 'topics' : doc.type}`;
 
 const tierLabels: Record<string, string> = {
   core: 'Core',
@@ -80,7 +83,7 @@ const tsRelatedProjects: ProjectItem[] =
     </div>
 
     <header class="kb-reading-heading">
-      <a class="kb-reading-category" href={withBase('/') + (doc.type === 'project' ? '#kb-projects' : '#kb-library')}>
+      <a class="kb-reading-category" href={withBase('/') + categoryAnchor}>
         <span aria-hidden="true">‹ </span><span data-pagefind-filter="类型">{typeLabel}</span>
       </a>
       <DefaultPageTitle {...Astro.props} />
