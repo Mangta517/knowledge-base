@@ -352,12 +352,23 @@ def sync_pinned_sources(key, item, paths, force=False):
     print(f"已同步源码 {key} {sha[:12]}（{len(paths)} 个文件）", flush=True)
 
 
+def snapshot_matches(key, sha):
+    if not all(checked_snapshot_path(key, name).is_file() for name in SNAPSHOT_FILES):
+        return False
+    meta_path = checked_snapshot_path(key, "meta.json")
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return False
+    return isinstance(meta, dict) and meta.get("commit") == sha
+
+
 def sync_one(key, item, repo, force=False, registry=None, source_paths=()):
     directory = checked_snapshot_path(key)
     repository = repo["nameWithOwner"]
     commit = head(repo)
     sha = commit["sha"]
-    if not force and sha == item.get("snapshot_commit") and all((directory / name).is_file() for name in SNAPSHOT_FILES):
+    if not force and sha == item.get("snapshot_commit") and snapshot_matches(key, sha):
         sync_pinned_sources(key, item, source_paths)
         print(f"已最新 {key} {sha[:12]}", flush=True)
         return

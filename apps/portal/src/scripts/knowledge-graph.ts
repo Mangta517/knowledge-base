@@ -83,6 +83,7 @@ if (root) {
   let searchQuery = '';
   let pinnedId: string | null = null;
   let hoveredId: string | null = null;
+  let renderedDetailId: string | null = null;
 
   // SVG Pan & Zoom state
   let scale = 1;
@@ -204,6 +205,7 @@ if (root) {
   function renderInspector(id: string | null, matchedCount = nodes.length, isFiltering = false) {
     const info = getNodeInfo(id);
     if (!info) {
+      renderedDetailId = null;
       defaultView.hidden = false;
       detailView.hidden = true;
       if (isFiltering) {
@@ -216,6 +218,10 @@ if (root) {
       }
       return;
     }
+    if (renderedDetailId === info.id && !detailView.hidden) {
+      return;
+    }
+    renderedDetailId = info.id;
     defaultView.hidden = true;
     detailView.hidden = false;
     detailBadge.className = `kb-inspector-badge kb-type-${info.type}`;
@@ -302,7 +308,7 @@ if (root) {
         btn.append(dotSpan, kindSpan, nameSpan);
         btn.addEventListener('click', () => {
           pinnedId = n.id;
-          syncUrlNode(pinnedId);
+          syncUrlState();
           updateGraphState();
           smoothCenterNode(n.id);
         });
@@ -318,22 +324,36 @@ if (root) {
     );
   }
 
-  function syncUrlNode(id: string | null) {
+  function syncUrlState() {
     const url = new URL(window.location.href);
-    if (id) url.searchParams.set('node', id);
+    if (pinnedId) url.searchParams.set('node', pinnedId);
     else url.searchParams.delete('node');
+    if (selectedType !== 'all') url.searchParams.set('type', selectedType);
+    else url.searchParams.delete('type');
+    const q = searchQuery.trim();
+    if (q) url.searchParams.set('q', q);
+    else url.searchParams.delete('q');
     window.history.replaceState(null, '', url);
+  }
+
+  function syncFilterButtons() {
+    filterBtns.forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.graphFilter === selectedType)),
+    );
+    quickFilterBtns.forEach((b) =>
+      b.classList.toggle(
+        'is-active',
+        selectedType !== 'all' && b.dataset.quickFilter === selectedType,
+      ),
+    );
   }
 
   function applyTypeFilter(type: string) {
     selectedType = selectedType === type && type !== 'all' ? 'all' : type;
     pinnedId = null;
     hoveredId = null;
-    syncUrlNode(null);
-    filterBtns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.graphFilter === selectedType)));
-    quickFilterBtns.forEach((b) =>
-      b.classList.toggle('is-active', selectedType !== 'all' && b.dataset.quickFilter === selectedType),
-    );
+    syncUrlState();
+    syncFilterButtons();
     updateGraphState(true);
   }
 
@@ -382,12 +402,23 @@ if (root) {
     if (fitSearch && compactGraph.matches && q) fitSearchResults(matchedSet);
   }
 
-  // Hydrate ?node=<id> deep link (case-insensitive & safe against prototype keys)
-  const resolvedUrlNode = resolveNodeId(new URLSearchParams(window.location.search).get('node'));
+  // Hydrate ?type=, ?q=, and ?node= deep links (and reconcile browser-restored input values)
+  const initParams = new URLSearchParams(window.location.search);
+  const initType = initParams.get('type') || 'all';
+  if (filterBtns.some((b) => b.dataset.graphFilter === initType)) {
+    selectedType = initType;
+  }
+  const initQ = initParams.get('q');
+  searchQuery = initQ !== null ? initQ : searchInput.value;
+  searchInput.value = searchQuery;
+  syncFilterButtons();
+
+  const rawUrlNode = initParams.get('node');
+  const resolvedUrlNode = resolveNodeId(rawUrlNode);
   if (resolvedUrlNode) {
     pinnedId = resolvedUrlNode;
-    if (new URLSearchParams(window.location.search).get('node') !== resolvedUrlNode) {
-      syncUrlNode(resolvedUrlNode);
+    if (rawUrlNode !== resolvedUrlNode) {
+      syncUrlState();
     }
     smoothCenterNode(resolvedUrlNode);
   }
@@ -406,16 +437,16 @@ if (root) {
     hoveredId = null;
     if (searchQuery.trim()) {
       pinnedId = null;
-      syncUrlNode(null);
     } else if (hadQuery && compactGraph.matches) {
       resetViewport();
     }
+    syncUrlState();
     updateGraphState(true);
   });
 
   detailClear.addEventListener('click', () => {
     pinnedId = null;
-    syncUrlNode(null);
+    syncUrlState();
     updateGraphState();
   });
 
@@ -444,7 +475,7 @@ if (root) {
       }
       e.preventDefault();
       pinnedId = id;
-      syncUrlNode(id);
+      syncUrlState();
       updateGraphState();
     });
   });
@@ -464,11 +495,8 @@ if (root) {
         searchQuery = '';
         searchInput.value = '';
         selectedType = 'all';
-        filterBtns.forEach((b) =>
-          b.setAttribute('aria-pressed', String(b.dataset.graphFilter === 'all')),
-        );
-        quickFilterBtns.forEach((b) => b.classList.remove('is-active'));
-        syncUrlNode(null);
+        syncFilterButtons();
+        syncUrlState();
         updateGraphState();
       }
     });
@@ -488,7 +516,7 @@ if (root) {
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && pinnedId && document.activeElement !== searchInput) {
       pinnedId = null;
-      syncUrlNode(null);
+      syncUrlState();
       updateGraphState();
     }
   });
@@ -531,7 +559,7 @@ if (root) {
     }
     if (e.type === 'pointerup' && !pan.moved) {
       pinnedId = null;
-      syncUrlNode(null);
+      syncUrlState();
       updateGraphState();
     }
     pan = null;
@@ -540,5 +568,5 @@ if (root) {
   stage.addEventListener('pointerup', stopPan);
   stage.addEventListener('lostpointercapture', stopPan);
 
-  updateGraphState();
+  updateGraphState(Boolean(!pinnedId && searchQuery.trim()));
 }

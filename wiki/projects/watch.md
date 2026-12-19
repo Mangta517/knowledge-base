@@ -5,7 +5,7 @@ type: "project"
 id: "watch"
 tags: ["stm32","freertos","lvgl","ble","dma"]
 created: "2026-11-21"
-updated: "2026-12-04"
+updated: "2026-12-19"
 draft: false
 repo: "Mangta517/watch"
 repo_url: "https://github.com/Mangta517/watch"
@@ -172,7 +172,7 @@ MPU 恢复成功时发布 `MPU6050_CAL_RESTORED`，完成时间立即记录。�
 | `BOOT` | 由 tick 差观察 1200 ms 上电等待 |
 | `QUERY` / `REPLY` | `AT+TM`、`AT+T4`、`AT+T5` 查询，回复超时预算 500 ms |
 | `SAVE` | 需要改值时写名称、`AT+B401`、`AT+B501`，等待保存再重新上电确认 |
-| 正常收发 | `USART1` RX 回调入 1024 B 环形缓冲，满时推进旧数据尾指针；任务侧消费并解析 |
+| 正常收发 | `USART1` RX 回调将字节写入 1024 B 环形缓冲，任务侧读取并解析。缓冲区满时，回调保留未读数据，丢弃新到的字节并将 `rx_dropped` 加 1。 |
 
 > [!TIP] 蓝牙配置与启动记录
 > [蓝牙文档](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/docs/bluetooth.md)保留 BLE-only 小节。此次基线查询并要求 BLE、SPP 开关均为 `01`。[启动优化记录](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/docs/startup-optimization.md)的时序数据应随当次固件和板卡复测。

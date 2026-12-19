@@ -273,9 +273,14 @@ def rebase_corpus_assets(note, body):
 
 def corpus_body(note, notes):
     def render(match):
+        if match["embed"]:
+            asset = resolve_wiki_asset(note, match["target"])
+            alt = match["label"][1:].strip() if match["label"] else asset.rsplit("/", 1)[-1]
+            alt = LABEL_ESCAPE.sub(r"\\\1", alt)
+            return f"![{alt}](<./wiki-assets/{quote(asset)}>)"
         target = notes.get(match["target"])
         label = (match["label"] or "|" + match["target"])[1:]
-        if target is None or match["embed"]:
+        if target is None:
             return label
         label = LABEL_ESCAPE.sub(r"\\\1", label)
         return f"[{label}]({public_link(target)})"

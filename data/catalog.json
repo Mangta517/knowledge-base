@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T14:24:05.553682Z",
+  "generated_at": "2026-12-19T04:57:21.067437Z",
   "owner": "Mangta517",
   "projects": [
     {
@@ -2562,7 +2562,7 @@
         "dma"
       ],
       "created": "2026-11-21",
-      "updated": "2026-12-04",
+      "updated": "2026-12-19",
       "repo": "Mangta517/watch",
       "repo_url": "https://github.com/Mangta517/watch",
       "visibility": "public",
@@ -2618,7 +2618,7 @@
       ],
       "route": "/projects/watch/",
       "source_path": "wiki/projects/watch.md",
-      "word_count": 3601,
+      "word_count": 3620,
       "reading_minutes": 10,
       "mermaid_count": 2,
       "table_count": 8,
@@ -3283,7 +3283,7 @@
         "dma"
       ],
       "created": "2026-11-21",
-      "updated": "2026-11-24",
+      "updated": "2026-12-19",
       "domain": "embedded",
       "related_projects": [
         "bootloader",
@@ -3292,7 +3292,7 @@
       ],
       "route": "/topics/embedded/embedded-stream-framing/",
       "source_path": "wiki/topics/embedded/embedded-stream-framing.md",
-      "word_count": 1401,
+      "word_count": 1418,
       "reading_minutes": 4,
       "mermaid_count": 1,
       "table_count": 4,
