@@ -162,7 +162,7 @@ if (tablist && librarySection) {
   const tabs = Array.from(tablist.querySelectorAll<HTMLButtonElement>('button'));
   const panels = Array.from(librarySection.querySelectorAll<HTMLElement>('.kb-category'));
 
-  function selectTab(active: number, animate = false) {
+  function selectTab(active: number, animate = false, syncUrl = false) {
     const targetTab = tabs[active];
     if (!targetTab) return;
     const isAll = targetTab.dataset.tabAll === '1';
@@ -181,6 +181,11 @@ if (tablist && librarySection) {
     };
     if (animate) runWithTransition(apply);
     else apply();
+    if (syncUrl && targetTab.id) {
+      const url = new URL(window.location.href);
+      url.hash = targetTab.id;
+      window.history.replaceState(null, '', url);
+    }
   }
 
   tablist.setAttribute('role', 'tablist');
@@ -193,7 +198,7 @@ if (tablist && librarySection) {
         panel.setAttribute('aria-labelledby', tab.id);
       }
     }
-    tab.addEventListener('click', () => selectTab(index, true));
+    tab.addEventListener('click', () => selectTab(index, true, true));
     tab.addEventListener('keydown', (event) => {
       const nextIndex = {
         ArrowLeft: (index - 1 + tabs.length) % tabs.length,
@@ -203,14 +208,14 @@ if (tablist && librarySection) {
       }[event.key];
       if (nextIndex === undefined) return;
       event.preventDefault();
-      selectTab(nextIndex, true);
+      selectTab(nextIndex, true, true);
       tabs[nextIndex].focus();
     });
   });
 
   const allTabIdx = tabs.findIndex((t) => t.dataset.tabAll === '1');
   if (allTabIdx !== -1) {
-    selectLibraryAll = () => selectTab(allTabIdx, true);
+    selectLibraryAll = () => selectTab(allTabIdx, true, true);
   }
 
   const syncFromHash = () => {
@@ -234,9 +239,15 @@ if (tablist && librarySection) {
   };
 
   if (!syncFromHash()) {
-    selectTab(0, false);
+    selectTab(0, false, false);
   }
-  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('hashchange', () => {
+    if (!window.location.hash) {
+      selectTab(0, false, false);
+    } else {
+      syncFromHash();
+    }
+  });
   tablist.hidden = false;
 }
 
@@ -272,7 +283,9 @@ document.querySelectorAll<HTMLAnchorElement>('[data-metric-jump]').forEach((card
       if (heading) {
         e.preventDefault();
         heading.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-        window.history.replaceState(null, '', '#kb-library');
+        if (!selectLibraryAll) {
+          window.history.replaceState(null, '', '#kb-library');
+        }
         flashSectionHeading(heading);
       }
     }

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-04T14:24:05.553682Z",
+  "generated_at": "2026-12-19T04:57:21.067437Z",
   "counts": {
     "projects": 6,
     "topics": 6,
@@ -7,7 +7,7 @@
     "troubleshooting": 4,
     "synthesis": 1,
     "total_notes": 20,
-    "total_words": 42426,
+    "total_words": 42462,
     "total_mermaids": 24,
     "total_tables": 89,
     "total_evidence_links": 326,
@@ -110,6 +110,22 @@
   },
   "recent_updates": [
     {
+      "id": "embedded-stream-framing",
+      "title": "嵌入式串流的消息边界",
+      "type": "topic",
+      "updated": "2026-12-19",
+      "route": "/topics/embedded/embedded-stream-framing/",
+      "description": "从 DMA、UART、CAN 和蓝牙收到的传输片段，按协议定义重组成完整消息并提交状态。"
+    },
+    {
+      "id": "watch",
+      "title": "STM32F411 智能手表",
+      "type": "project",
+      "updated": "2026-12-19",
+      "route": "/projects/watch/",
+      "description": "将传感器采集、LVGL 显示、RTC、KT6368A 蓝牙和启动诊断组织为可追踪的双任务固件。"
+    },
+    {
       "id": "peripheral-bus-and-storage-drivers",
       "title": "总线与存储驱动配置流程",
       "type": "topic",
@@ -166,14 +182,6 @@
       "description": "由 MSPM0 消费 K230 视觉坐标、在本地运行平衡 PID，并通过 Emm_V5 驱动步进机构，仓库同时保留循迹和调试模块。"
     },
     {
-      "id": "watch",
-      "title": "STM32F411 智能手表",
-      "type": "project",
-      "updated": "2026-12-04",
-      "route": "/projects/watch/",
-      "description": "将传感器采集、LVGL 显示、RTC、KT6368A 蓝牙和启动诊断组织为可追踪的双任务固件。"
-    },
-    {
       "id": "TS-0001-bootloader-update-phase",
       "title": "TS-0001 · Bootloader 收完 BIN 后未进入 APP",
       "type": "troubleshooting",
@@ -196,14 +204,6 @@
       "updated": "2026-11-24",
       "route": "/troubleshooting/ts-0003-ethernet-link-without-ip/",
       "description": "从编译时 DHCP 选项、PHY 链路和 netif 状态定位 STM32 以太网不可达的层级。"
-    },
-    {
-      "id": "TS-0004-k230-vision-timeout",
-      "title": "TS-0004 · K230 无目标、超时与电机回执",
-      "type": "troubleshooting",
-      "updated": "2026-11-24",
-      "route": "/troubleshooting/ts-0004-k230-vision-timeout/",
-      "description": "分别记录视觉有效性、UART0 新帧、目标毫度与 Emm_V5 回执，定位平衡机构无动作或回中。"
     }
   ]
 }

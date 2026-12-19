@@ -5,7 +5,7 @@ type: "topic"
 id: "embedded-stream-framing"
 tags: ["protocol","uart","can","dma"]
 created: "2026-11-21"
-updated: "2026-11-24"
+updated: "2026-12-19"
 draft: false
 domain: "embedded"
 related_projects: ["bootloader","mspm0g3507","watch"]
@@ -47,7 +47,7 @@ flowchart TD
 | [[bootloader|F407 CAN 更新]] | 标准 ID 1，DLC 1–8 | BIN 先结束，再接 ID 1/DLC 4 的小端 CRC | 1 s 无有效数据后切状态，2 s 等不到 CRC 则回空闲 |
 | [[bootloader|F407 USART 恢复]] | `USART1` DMA 环形接收 | `start:len` 给长度，等 `Flash erased; send data` 后发原始 BIN | 长度、2 s 空闲、多余数据和错误标记形成收尾 |
 | [[mspm0g3507|MSPM0 UART0]] | RX 中断 → 128 B 环 → 主循环 | `$cx,cy#`，范围检查；无球帧同样符合语法 | 内嵌 `$` 重新同步，超长及环溢出丢候选，150 ms 未消费新帧则回中 |
-| [[watch|KT6368A]] | `USART1` RX 完成中断 → 1024 B 环 | 阶段式 AT 查询匹配期望前缀；SPP 诊断有自己的头、类型和 CRC | AT 查询预算 500 ms；环满时丢最旧字节，诊断端按帧协议恢复 |
+| [[watch|KT6368A]] | `USART1` RX 完成中断 → 1024 B 环 | 阶段式 AT 查询匹配期望前缀；SPP 诊断有自己的头、类型和 CRC | AT 查询预算 500 ms。环满时丢弃新到的字节，保留未读数据。等待 AT 回复时若发现 `rx_dropped` 增加，本次查询失败。 |
 
 对应 [CAN 分阶段接收](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6led/application/app_update.c)、[恢复命令](https://github.com/Mangta517/bootloader/blob/6d5aebc586133f383908581183b44e6572b7be06/stm32f407vet6reset/application/app_reset.c)、[视觉串流](https://github.com/Mangta517/MSPM0G3507/blob/d0232ccc9a7e31693e8fa0d1f234f242cd282856/interface/bsp_uart0_proto.c)、[蓝牙 UART 与 AT](https://github.com/Mangta517/watch/blob/fbd89280178acf4a51e80f919e7f96468b4967f0/interface/kt6368a.c)。
 

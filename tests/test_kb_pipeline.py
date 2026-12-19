@@ -692,6 +692,18 @@ int port
         project = lint.Note(Path("wiki/projects/demo.md"), {}, examples + "[[demo|档案]]")
         self.assertEqual(indexes.corpus_body(project, {"demo": project}), examples + "[档案](./projects/demo/)")
 
+    def test_corpus_preserves_wiki_embeds_as_published_images(self):
+        self.write("wiki/assets/boards/面板 v2.svg", "<svg/>")
+        body = (
+            "![[面板 v2.svg|引脚 [A]]] ![[../assets/boards/面板 v2.svg]]\n\n"
+            "示例 `![[missing.svg]]`"
+        )
+        note = lint.Note(Path("wiki/projects/demo.md"), {}, body)
+        url = "./wiki-assets/boards/%E9%9D%A2%E6%9D%BF%20v2.svg"
+        self.assertEqual(indexes.corpus_body(note, {}), (
+            rf"![引脚 \[A\]](<{url}>) ![面板 v2.svg](<{url}>)" + "\n\n示例 `![[missing.svg]]`"
+        ))
+
     def test_corpus_rebases_inline_and_reference_attachments_to_site_root(self):
         body = (
             "[`手册`](<../../assets/boards/参考 (v2).pdf?mode=1&amp;lang=zh#pins> \"板卡手册\")\n\n"
@@ -1051,6 +1063,21 @@ class SyncTests(TemporaryWorkspace):
             self.assertEqual(tree.call_count, 2)
             self.assertEqual(readme.call_count, 2)
             self.assertEqual(self.item["synced_commit"], SHA)
+
+    def test_incremental_sync_repairs_stale_or_invalid_snapshot_metadata(self):
+        self.write("raw/snapshots/demo/readme.md", "old")
+        self.write("raw/snapshots/demo/tree.txt", "old.c\n")
+        for content in (json.dumps({"commit": NEW_SHA}), "[]", "{"):
+            with (
+                self.subTest(content=content),
+                patch.object(sync, "tree_paths", return_value=["main.c"]),
+                patch.object(sync, "download_readme", return_value="# README"),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                meta = self.write("raw/snapshots/demo/meta.json", content)
+                sync.sync_one("demo", self.item, self.remote)
+                self.assertEqual(json.loads(meta.read_bytes())["commit"], SHA)
+                self.assertEqual(self.item["synced_commit"], SHA)
 
     def test_batch_sync_persists_only_changed_snapshot_sha(self):
         sync.write_registry(self.registry)
